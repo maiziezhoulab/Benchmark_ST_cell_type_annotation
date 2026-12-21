@@ -1,0 +1,134 @@
+name: SPOTlight
+description: >-
+  SPOTlight 1.12.2 (Bioconductor 3.21, R 4.5.1), the version of the published runs, running the procedure of the
+  original benchmark scripts: markers on the downsampled cells with their draw rule; kidney trained on the 26 raw
+  snRNA labels and recoded to the 20 types after the argmax, markers and HVGs selected on the full transcriptome
+  then restricted to the panel; seed = --seed. Marker rule: panels (< 1,000 shared genes: merfish, kidney, snRNA)
+  variant top100_markers; whole-transcriptome settings (lymph, regeneration, development) variant default
+  (vignette mean.AUC > 0.8); default on the panels is a sensitivity row. The lymph node uses a human-symbol version
+  of the vignette's ribosomal/mitochondrial gene filter.
+  pred.csv = argmax of the proportions res$mat (kidney: recoded); probs.csv = res$mat (kidney: summed into the
+  20 types); all-zero rows -> 'unassigned'. native.csv = res_ss, n_tied_max, all_zero (+ kidney source labels).
+language: R
+env: ${env_roots.rebuilt_envs}/spotlight_bioc   # new env: conda-forge r-base 4.5.1 + BiocManager 3.21
+                                          # (SPOTlight 1.12.2, scran 1.36.0, scuttle 1.18.0, SingleCellExperiment 1.30.1)
+env_status: >-
+  New environment built for this runner: conda-forge r-base 4.5.1 with Bioconductor 3.21 (SPOTlight 1.12.2, scran
+  1.36.0, scuttle 1.18.0, SingleCellExperiment 1.30.1). SPOTlight 1.12.2 is the version of the published runs (their
+  saved models were written by R 4.5.1 and have the 1.12 model structure); at seed 1 the runner reproduces the
+  published MERFISH k = 17 and kidney Hour4L outputs exactly.
+interpreter: Rscript
+launcher: conda_run
+interpreter_args: ["--no-init-file"]
+r_libs_user: null
+adapter: adapters/spotlight.R
+gpu: false
+threads: 4                        # = default_params.blas_threads (CPU budget; the adapter pins BLAS/OpenMP to
+                                  # blas_threads whatever --threads says)
+timeout_h: null
+stochastic: true                  # reference downsampling (sample) uses R's RNG; the NMF start is SPOTlight's
+                                  # deterministic marker-based seed
+default_seeds: [0, 1, 2, 3, 4]
+expected_runtime: >-
+  SPOTlight 1.12.2, 4 threads: merfish_F4C_k17 30 s / 1.1 GiB; kidney_Hour4L (full reference) 82 s / 4.5 GiB
+  (input loading 48 s); smoke tests 14-35 s. Lymph (28,943 genes) not measured on 1.12.2; scoreMarkers on all
+  genes took 13.8 GiB with SPOTlight 1.10.0, and that step does not depend on the SPOTlight version.
+resources:
+  mem_gb: 8                     # measured (1.12.2, 4 threads): merfish_F4C_k17 1.1 GiB / 30 s; kidney_Hour4L
+                                # (full 27,133-gene reference) 4.5 GiB / 82 s; smokes <= 1.8 GiB. regen 4.9 GiB (1.10.0)
+  timeout_h: 6                  # unchanged; the longest 1.12.2 run measured is < 1 min (lymph unmeasured)
+  setting_overrides:
+    "lymph_*": {mem_gb: 20}     # lymph_s6_s19 13.8 GiB on 1.10.0 (scoreMarkers on 38,555 x 28,943; version-independent)
+default_params:
+  blas_threads: 4              # a change from the vignette (runner contract): OpenBLAS/OpenMP threads pinned by the
+                               # adapter (RhpcBLASctl); also SPOTlight(threads =), which reaches trainNMF only
+                               # (runDeconvolution uses the pinned OpenMP default). On 1.12.2 the result does not depend
+                               # on it (byte-identical at 1, 2 and 4 threads); it fixes the
+                               # CPU budget. 0 = no pin (--threads applies)
+  locale: en_US.UTF-8          # LC_COLLATE, LC_CTYPE and R's ICU collator (en_US) set by the adapter (stops if it
+                               # cannot): split() orders the types by collation, which sets the downsample's RNG
+                               # stream; the published runs used ICU en_US collation
+  shared_only: true            # a change from the vignette: the reference is restricted to shared_genes.txt before
+                               # normalisation, HVGs and markers (the kidney overrides this, below)
+  spatial_mode: real           # spatial ablation: SPOTlight uses no coordinates (none/permuted recorded, identical by construction)
+  exclude_genes_regex: "^Rp[l|s]|Mt"   # vignette [variance] (ribosomal / mitochondrial filter, verbatim). It matches
+                               # 0 shared genes in every setting (mouse-style names), so it removes nothing where the
+                               # selection is on the shared genes. Kept verbatim for the mouse and axolotl settings;
+                               # the human lymph node gets the species adaptation below; the kidney, which selects
+                               # on its full transcriptome, gets no filter (below)
+  n_hvg: 3000                  # vignette getTopHVGs(dec, n = 3000)
+  marker_min_auc: 0.8          # vignette [mgs-df] mean.AUC > 0.8
+  marker_top_n: null           # vignette: all markers above the cut (null); variant top100_markers sets 100
+  marker_fallback_n: 10        # a change: types with no marker above the cut get their top-10 by mean.AUC
+                               # (trainNMF stops otherwise); 0 = fail instead
+  marker_cells: downsampled    # original procedure: markers on the downsampled reference.
+                               # full = before the downsample (vignette order)
+  downsample_rule: haoran      # the original scripts' procedure: sample() only for types above n_cells_per_type
+                               # (their downsample_by_label()). vignette = sample() on every type (another RNG stream)
+  source_label_key: null       # null = train on ref cell_type; kidney_*: the raw source labels (below)
+  label_recode: {}             # source label -> reference type after the argmax (identity for unlisted labels)
+  restrict_to_shared_after_selection: false   # kidney_*: true (below); needs shared_only: false
+  drop_zero_query_cells: false # kidney_*: true (as the original kidney script): zero-count query cells left out of
+                               # the deconvolution, written 'unassigned' (the other original scripts keep them)
+  n_cells_per_type: 100        # vignette [downsample]: "at most 100 cells per cell identity" (1.12.2 text)
+  drop_zero_ref_cells: true    # a change: reference cells with 0 counts on the genes used are dropped (logNormCounts
+                               # stops on zero size factors; the original kidney script does the same). The 1.10.0-only
+                               # drop of cells with 0 counts on the model genes is removed
+  scale: true                  # SPOTlight() default
+  min_prop: 0.01               # SPOTlight() default; accepted but not used by 1.12.2 (no cut)
+  setting_overrides:           # resolved by the runner (method level; a variant never sets this key)
+    "lymph_*":                 # species adaptation, for every lymph_* setting and variant:
+      exclude_genes_regex: "^(RPL|RPS|MT-)"   # the vignette's ribosomal/mitochondrial filter
+                               # written for human gene symbols (the lymph node has 469 RPL/RPS/MT- genes; the
+                               # mouse-style vignette regex matches none)
+    "kidney_*":                # the original kidney procedure (spotlight_train_apply_score_kidney_fixed.R)
+      shared_only: false       # size factors, HVGs and markers on the full 27,133-gene
+      restrict_to_shared_after_selection: true  # snRNA reference, then HVGs and markers restricted to the genes
+                               # shared with the query; genes without counts dropped first
+      drop_zero_query_cells: true   # as the original kidney script
+      exclude_genes_regex: "^$"  # no rib/mito filter on the kidney, as the original scripts; "^$" matches no gene.
+                               # On the kidney the selection runs on the full transcriptome, where the vignette regex
+                               # matches 173 of the 27,133 genes (none on the panel): with it Hour4L seed 1 agrees
+                               # 98.4% with the published labels, without it the published outputs are reproduced exactly
+      source_label_key: name   # trained on the 26 raw snRNA labels (original --ref_label_col name), argmax recoded to
+      label_recode:            # the 20 reference types with the original map (= the exporter's
+        MTAL: TAL              # label_map in runner/settings/kidney.yaml; identical on all 24 raw labels
+        CTAL1: TAL             # that the published Hour4L run predicted)
+        CTAL2: TAL
+        DCT-CNT: CNT
+        EC1: EC
+        EC2: EC
+        PC1: PC
+        PC2: PC
+        NewPT1: Inj_PT
+        NewPT2: FR_PT
+        "Mø": Immune
+        Tcell: Immune
+smoke_params: {}
+variants:
+  default:
+    description: >-
+      The vignette marker rule (mean.AUC > 0.8) inside the procedure of the original scripts. Main row on the
+      whole-transcriptome settings (>= 1,000 shared genes: manifest families lymph and axolotl, i.e. lymph_*,
+      regen_*, dev_*); sensitivity row on the panel settings, not in the paper's figures
+    params: {}
+  no_spatial:
+    description: spatial_mode none; SPOTlight uses no coordinates, so identical to default by construction. Not used
+    params: {spatial_mode: none}
+  permuted_spatial:
+    description: permuted coordinates; identical to default by construction. Not used
+    params: {spatial_mode: permuted}
+  top100_markers:
+    description: >-
+      Main row on the panel settings: settings with < 1,000 shared genes, i.e. the manifest families merfish (500),
+      kidney (296) and snrna (432), which includes snrnaadult_F4C (a glob snrna_* would miss it). Top 100 markers
+      per type by mean.AUC with no AUC cut (the marker rule of the original scripts); everything else as default
+    params: {marker_min_auc: -1, marker_top_n: 100}
+provenance: >-
+  The original benchmark script SPOTlight/spotlight_train_apply_score.R (MERFISH, lymph node and development) and
+  its kidney version SPOTlight/spotlight_train_apply_score_kidney_fixed.R, written with the SPOTlight 1.12.2
+  vignette's code. Changes: seeds from --seed (the original scripts used 1); the marker rule depends on the
+  setting family (panels: the original top-100 rule; whole-transcriptome settings: the vignette's mean.AUC > 0.8);
+  a human-symbol gene filter for the lymph node; fallback markers for types with none; reference cells with zero
+  counts are dropped. At seed 1 the runner reproduces the published MERFISH k = 17 and kidney Hour4L runs
+  exactly. Details in docs/methods/SPOTlight.md.

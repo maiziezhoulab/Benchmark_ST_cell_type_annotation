@@ -1,0 +1,193 @@
+name: SpatialID
+description: >-
+  Spatial-ID (the SpatialID 1.0.4 package with small plumbing edits, as used by the original benchmark scripts, and
+  their stage-2 scripts). Stage 1 = the package's DNN on the reference (Transfer.learn_sc); stage 2 = DNN pseudo-labels
+  on the query + the graph model on a spatial kNN graph, with the trainer of the published runs per dataset (the
+  custom spatial_train.py; MERFISH: the compiled trainer cell_type_annotation_model.pyc imported by the MERFISH
+  script, whose source was not kept). Variant official_trainer: the official SpatialID 1.0.4 package trainer
+  (spatial-information analysis in lymph/dev/regen). pred.csv = celltype_pred; probs.csv = softmax of the stage-2 classifier logits
+  (spatial_train, compiled; none for official); native.csv = pseudo_class, q_max.
+language: python
+env: ${env_roots.rebuilt_envs}/spatialid     # rebuilt: python 3.8.20, torch 1.8.0+cu111, torch-scatter 2.0.6,
+                                       # torch-sparse 0.6.9, torch-cluster 1.5.9, torch-spline-conv 1.2.1, torch-geometric 1.7.2,
+                                       # scanpy 1.9.8, anndata 0.9.2, numpy 1.22.4, pandas 2.0.3, scikit-learn 1.3.2 (published env's pins)
+                                       # + nvidia cuda-cudart 11.7.99, libcusparse 11.7.4.91 (torch_sparse links libcusparse.so.11)
+env_export: runner/envs/spatialid.{yml,explicit.txt,pip.txt} (export of this rebuilt environment)
+env_status: >-
+  Rebuilt from the recipe of the published runs' environment (a conda env whose pip-installed torch 1.8.0+cu111
+  ran over a conda pytorch 2.0.1): python 3.8.20, torch 1.8.0+cu111, the PyG wheels for it (torch-scatter
+  2.0.6, torch-sparse 0.6.9, torch-cluster 1.5.9, torch-spline-conv 1.2.1), torch-geometric 1.7.2 and that
+  environment's pip pins (scanpy 1.9.8, anndata 0.9.2, numpy 1.22.4, pandas 2.0.3, scipy 1.10.1, scikit-learn 1.3.2,
+  h5py 3.11.0, numba 0.55.2), plus nvidia cuda-cudart 11.7.99 and libcusparse 11.7.4.91.
+interpreter: python
+launcher: conda_run
+env_vars: {}
+adapter: adapters/spatialid.py
+gpu: true                              # stage 2 on the GPU; stage 1 on the CPU where the original scripts forced it (stage1.device)
+threads: 16                            # pinned where stage 1 runs on the CPU (MERFISH, snRNA, kidney) and for official_trainer (CPU PCA):
+                                       # the adapter refuses any other --threads there (required_threads).
+                                       # Keep 16 everywhere
+timeout_h: null
+expected_runtime: >-
+  16 threads: merfish_F4C_k17 42 min (41 min of it is stage 1 on the CPU); dev_s54_s44 7-10 min; regen_rep12_rep3
+  13-15 min. Estimates (stage 1 on the CPU): snRNA about 6.5 h; kidney sections 12-18 h for stage 1 plus 0.4 h for
+  stage 2. Memory: see the resources comments (the runner's summed RSS over-counts this method).
+stochastic: true
+default_seeds: [2024, 1, 2, 3, 4]      # used only when a job gives no seed; benchmark rows pass their seeds explicitly in the
+                                       # job lists. Original scripts' stage 2: seed 0 (lymph, snRNA, kidney, MERFISH),
+                                       # 2024 (development, regeneration)
+default_params:
+  shared_only: false                   # the original scripts pass full objects; stage 1 keeps the reference genes, stage 2 looks them up
+  spatial_mode: real                   # spatial ablation: none = the first-stage (DNN) predictions; permuted = runner permutation
+  device: cuda
+  required_threads: 16                 # --threads must equal this whenever stage 1 runs on the CPU or the trainer is
+                                       # official (CPU PCA) (adapter refusal)
+  tier2_only: false                    # true for kidney_* (below), which needs a large-memory machine; the adapter refuses
+                                       # such a job unless tier2_host
+  tier2_host: false                    # the explicit override on that machine: --param tier2_host=true
+  spatialid_code: ${repos.spatialid_code}   # the original scripts' Spatial-ID code tree (path set in site.yaml)
+  spatialid_code_pins:
+    spatialid/__init__.py: 95dfc4ba64a6e3c5bce8118db1b6ebcd72f8833491f936e48175fdd9b1b55bca
+    spatialid/cell_type_annotation_model.py: d86ab9ed3549dd4ac25f6a0cd13995c9553a1178953001a8207015ee737243b1  # not imported (mouse.py uses the .pyc)
+    spatialid/dnn.py: b126d204e917abf64df52959d3c549901ded868aa430b685def05c18af5e4b77
+    spatialid/loader.py: 52d6681d66a35e3e0bafa2e75fdb83d2035918ee4f631651ebc353df5167c02f
+    spatialid/loss.py: 13d50c052129844e8c95cd2c883b145ebe0d2f58fb44b43b41fdbe6a8d1d0101
+    spatialid/losses.py: 8ffdeb8659d30c92212f29acb1f3939af94d33ae3dd9830ebc8aec1c1890d57e
+    spatialid/reader.py: ffe5aa8e1272b07e8aa95f7cfd293193325b4c7bcb9b8ba6a541c7d72c371f6f
+    spatialid/spatial.py: 931cd7101502b436846aa377609ddf5448acf960397963f89bde8e89c0091e4b
+    spatialid/trainer.py: 0251e4bb2c4f5d9e198971e28593f5759688668f2364e52382cbffb11a896620
+    spatialid/transfer.py: 11ce4b3ddd1186fd2e268d2d48ee86cd978b386930237ee7a20abf75ad25966a
+    spatial_train.py: 98a60f3dcf8cb931d48c026b62d2705223a95ce7e8bb2d7dbab9b5a837af9e06   # the original stage-2 trainer
+  trainer: spatial_train               # spatial_train | compiled | official. The trainer of the published runs per setting:
+                                       # the custom spatial_train.py; MERFISH: compiled (the .pyc below, which the MERFISH
+                                       # script mouse.py imports; its source was not kept); official: variant only
+  compiled_trainer_pyc: ${repos.spatialid_trainer_pyc}   # the .pyc from the published runs' code folder (Python 3.8 bytecode)
+  compiled_trainer_pyc_sha256: 209ed12bcbfc0b7129e7d5eeea4209c65613a39da5c7e593366a487d6dcb6ad8
+  # the official SpatialID 1.0.4 package trainer (variant official_trainer): the PyPI wheel SpatialID-1.0.4-py3-none-any.whl
+  # (sha256 cd9e9347...), whose 8 modules equal STOmics/SpatialID commit 8cda5b2 (git blob ids); shipped in runner/data
+  official_code: ${runner_root}/data/SpatialID/spatialid_1.0.4
+  official_code_pins:
+    spatialid/__init__.py: 95dfc4ba64a6e3c5bce8118db1b6ebcd72f8833491f936e48175fdd9b1b55bca
+    spatialid/dnn.py: b126d204e917abf64df52959d3c549901ded868aa430b685def05c18af5e4b77
+    spatialid/loader.py: 52d6681d66a35e3e0bafa2e75fdb83d2035918ee4f631651ebc353df5167c02f
+    spatialid/loss.py: 13d50c052129844e8c95cd2c883b145ebe0d2f58fb44b43b41fdbe6a8d1d0101
+    spatialid/reader.py: ffe5aa8e1272b07e8aa95f7cfd293193325b4c7bcb9b8ba6a541c7d72c371f6f
+    spatialid/spatial.py: 8d7479f99fcbfbd3e923f0103f008efc9b5a8630e712aa55e74cdaf1336a9eac
+    spatialid/trainer.py: 4489313d8cfd31885c4982eeff2f4ca74c43395b8645c2881cb7eed1daa3fbc2
+    spatialid/transfer.py: 64267e3ea677b16ecb5bae302f9271e702c8f086ac43b5427a3221654dc5cf35
+  official_annotation:                 # Transfer.annotation() arguments = its released defaults (spatialid/transfer.py L169-L179)
+    {pca_dim: 200, n_neigh: 30, edge_weight: true, epochs: 200, lr: 0.01, weight_decay: 0.0001, w_cls: 20.0, w_dae: 1.0, w_gae: 1.0}
+  allow_stage1_checkpoint: false       # set ONLY by the validation variant stage2_repro; refused anywhere else
+  stage1_keep: false                   # a producer row keeps its stage-1 DNN as the run output
+                                       # stage1_learn_sc_dnn.bgi (+ its identity in versions.json); SPEC rule 6: only when asked
+  stage1_from: null                    # a consumer row reuses the DNN of this producer run dir (absolute path) if the
+                                       # stage-1 identity matches exactly; refused otherwise, before loading data. Not with stage2_repro
+  official_settings: ["lymph_*", "dev_*", "regen_*"]   # the official trainer's scope (spatial ablation in lymph, development, regeneration)
+  stage1_checkpoint: null              # VALIDATION ONLY (stage2_repro): a given learn_sc_dnn.bgi to skip stage 1 (+ its sha256)
+  stage1_checkpoint_sha256: null
+  source_label_key: null               # kidney: 'name' (DNN_Kidney.py ann_key), recoded after the prediction
+  label_recode: {}
+  stage1: {filter_mt: true, min_cell: 0, min_gene: 0, max_cell: 98.0, batch_size: 409, epoch: 200, lr: 0.0003, device: cuda}
+  stage2:
+    lymph_filters: false               # the dataset == 'HumanLymph' preprocessing branch (humanLymph_annotation.py)
+    drop_mask: true                    # `if dataset != 'Stereoseq'`: X * (random > drop_rate), drop_rate 0 (draws the RNG)
+    translate_to_section_min: false    # mouse.py 'Hyp_3D' block (MERFISH)
+    transfer_batch_size: 512
+    zscore_eps: 1.0e-10
+    preprocess: {filter_mt: true, cell_min_counts: 3, gene_min_cells: 1, cell_max_counts_percent: 98.0, drop_rate: 0}
+    train: {pca_dim: 200, k_graph: 30, edge_weight: true, kd_T: 1, feat_dim: 64, w_dae: 1.0, w_gae: 1.0, w_cls: 10.0, epochs: 200}
+  setting_overrides:
+    "merfish_*":                       # mouseSpinal_DNN.py (stage 1, CPU forced) + mouse.py (the compiled trainer it imports)
+      trainer: compiled
+      stage1: {filter_mt: true, min_cell: 0, min_gene: 0, max_cell: 98.0, batch_size: 409, epoch: 200, lr: 0.0003, device: cpu}
+      stage2:
+        lymph_filters: false
+        drop_mask: true
+        translate_to_section_min: true
+        transfer_batch_size: 512
+        zscore_eps: 1.0e-10
+        preprocess: {filter_mt: true, cell_min_counts: 3, gene_min_cells: 1, cell_max_counts_percent: 98.0, drop_rate: 0}
+        train: {pca_dim: 200, k_graph: 30, edge_weight: true, kd_T: 1, feat_dim: 64, w_dae: 1.0, w_gae: 1.0, w_cls: 10.0, epochs: 200}
+    "snrna*":                          # DNN_scNucleus.py (CPU forced) + scNucleus_annotation.py (spatial_train)
+      stage1: {filter_mt: true, min_cell: 0, min_gene: 0, max_cell: 98.0, batch_size: 409, epoch: 200, lr: 0.0003, device: cpu}
+    "kidney_*":                        # DNN_Kidney.py (CPU forced; ann_key 'name') + Kidney_annotation.py (spatial_train)
+      stage1: {filter_mt: true, min_cell: 0, min_gene: 0, max_cell: 98.0, batch_size: 409, epoch: 200, lr: 0.0003, device: cpu}
+      source_label_key: name
+      label_recode: {MTAL: TAL, CTAL1: TAL, CTAL2: TAL, CNT: CNT, DCT-CNT: CNT, EC1: EC, EC2: EC, PC1: PC, PC2: PC,
+                     NewPT1: Inj_PT, NewPT2: FR_PT, "Mø": Immune, Tcell: Immune}   # Figure6C.ipynb `mapping` (as DestVI.yaml)
+      tier2_only: true                 # kidney Spatial-ID needs a large-memory machine (see resources); the adapter refuses
+                                       # it unless the job passes --param tier2_host=true
+    "lymph_*":                         # DNN_HumanLymph.py (min_cell 300, min_gene 10, batch 4096) + humanLymph_annotation.py
+      stage1: {filter_mt: true, min_cell: 300, min_gene: 10, max_cell: 98.0, batch_size: 4096, epoch: 200, lr: 0.0003, device: cuda}
+      stage2:
+        lymph_filters: true
+        drop_mask: false
+        translate_to_section_min: false
+        transfer_batch_size: 512
+        zscore_eps: 1.0e-10
+        preprocess: {filter_mt: true, cell_min_counts: 0, gene_min_cells: 0, cell_max_counts_percent: 100.0, drop_rate: 0}
+        # no kd_T: humanLymph_annotation.py's config (spatial_train ignores it); so the compiled trainer is refused here
+        train: {pca_dim: 200, k_graph: 30, edge_weight: true, feat_dim: 64, w_dae: 1.0, w_gae: 1.0, w_cls: 10.0, epochs: 200}
+    # dev_* (DNN_development.py, GPU) and regen_* (DNN_regeneration.py, GPU) + *_annotation.py (spatial_train): the defaults
+smoke_params:
+  setting_overrides:                   # learn_sc asserts batch_size <= n reference cells (smoke references have <= 2,000)
+    "lymph_*": {stage1: {filter_mt: true, min_cell: 300, min_gene: 10, max_cell: 98.0, batch_size: 409, epoch: 200, lr: 0.0003, device: cuda}}
+variants:
+  default: {params: {}}
+  compiled_trainer:
+    description: >-
+      sensitivity row, not in the paper's figures: the compiled trainer imported by the MERFISH script mouse.py
+      (cell_type_annotation_model.pyc; distillation loss on the soft pseudo-labels, w_cls 10) instead of the custom
+      spatial_train.py, everything else as the setting's default. Run once, on dev_s54_s44 with seed 2024. Refused on
+      lymph_* (no kd_T in its configuration). On merfish_* it equals default
+    params: {trainer: compiled}
+  official_trainer:
+    description: >-
+      The official SpatialID 1.0.4 package trainer (Transfer.sc2st + Transfer.annotation as released: PCA 200, KD loss,
+      Adam + StepLR 0.95, w_cls 20) after the shared stage 1. Spatial-information analysis with real or permuted
+      coordinates in the lymph-node, development and regeneration settings; not a benchmark row and not in the paper's
+      figures. The no-spatial condition is default with spatial_mode none, which does not depend on the trainer
+      (refused here). Labels only (no probs.csv). Thread-pinned (its PCA runs on the CPU)
+    params: {trainer: official}
+  stage2_repro:
+    description: >-
+      check only, never a benchmark row: stage 2 alone from a given stage-1 DNN (for example one saved by the published
+      runs), to check that stage 2 reproduces. Needs --param stage1_checkpoint=<learn_sc_dnn.bgi>
+      stage1_checkpoint_sha256=<sha256>; real condition only; writes to its own stage2_repro/ run dir
+    params: {allow_stage1_checkpoint: true}
+provenance: >-
+  The original benchmark Spatial-ID code: the STOmics/SpatialID package at commit 8cda5b2 with plumbing edits in
+  spatial.py, trainer.py and transfer.py, the custom stage-2 trainer spatial_train.py, and per-dataset stage-1
+  (*_DNN.py) and stage-2 (*_annotation.py) scripts (this repository's Spatial-ID/ folder; the method page lists
+  them). The MERFISH script imports a compiled trainer (cell_type_annotation_model.pyc) whose source was not kept. Official
+  trainer: the SpatialID 1.0.4 wheel (= STOmics/SpatialID 8cda5b2) in runner/data/SpatialID/. Changes: raw counts,
+  in-memory inputs, seeds from --seed, a fix of the label remap in spatial_train, kidney training on the 26 raw
+  labels with a recode to 20 types, and scores from one replicated valid() pass of the compiled trainer. Details
+  in docs/methods/SpatialID.md.
+resources:
+  # Measured with 16 threads. mem_gb = the REAL footprint:
+  # the peak summed PSS of the job's processes (1-s /proc sampler) x ~1.3. The
+  # runner's peak_rss_mib sums RSS over stage 1's 16 forked DataLoader workers, which share the parent's pages
+  # copy-on-write, so it reads 6-12x higher (e.g. lymph_s6_s19_nounk 186 GiB summed RSS vs 29 GiB PSS).
+  mem_gb: 20                           # regen_rep12_rep3 PSS 14.6 GiB (summed RSS 123 GiB), 788-913 s; dev_s54_s44 PSS 5.2 GiB, 400-572 s
+  gpu_mem_gb: 8                        # regen 4.9 GiB, dev 2.1 GiB
+  smoke_mem_gb: 16                     # smokes (<= 2,000 ref cells): summed RSS 9-70 GiB is the worker over-count; single process 5.1-5.9 GiB
+  timeout_h: 6
+  setting_overrides:
+    "merfish_*": {mem_gb: 16}                                 # F4C_k17: summed RSS 12.4 GiB (PSS not measured), 2,515 s (stage 1 CPU 2,468 s), GPU 2.0 GiB
+    "snrna*": {mem_gb: 40, timeout_h: 24}                     # ESTIMATE: not run full. Stage 1 CPU, 52,623 x 23,901 ref: 25,600 batches x 0.92 s
+                                                              # (snRNA smoke) = 6.5 h at 16 threads; 24 h = 3.7x
+    # kidney: large-memory machine only (tier2_only above). Stage 1 CPU, 126,578 x 27,133 ref = 61,800 batches x 0.71-1.04 s
+    # (kidney / snRNA smoke-test rates, 16 threads, shared host) = 12-18 h + stage 2 0.4 h (measured with the published runs'
+    # DNN); the published runs took 4.5 h on their machine. timeout 36 h = 2x the upper estimate, 8x the published run time
+    "kidney_*": {mem_gb: 160, gpu_mem_gb: 12, timeout_h: 36}  # published runs 113-140 GB; stage 2 alone (published DNN) 59-62 GiB RSS, GPU 7.6-7.9 GiB
+    # lymph: the non-over-counted peak is in STAGE 2 and scales with the query cells. s6_s19_nounk: max single-process
+    # RSS 29.7 GiB (PSS 29.0), smoke baseline 5.6 GiB -> peak(nq) = 5.6 + 24.1 x nq / 39,167 GiB (the dense reference, 3.6 GiB,
+    # counted as query-scaling: conservative), + 3.6 x (n_ref / 33,394 - 1) for larger references; mem_gb = peak x 1.3, rounded up
+    # to a multiple of 5
+    "lymph_*": {mem_gb: 45, gpu_mem_gb: 20, timeout_h: 12}    # s6_s19_nounk measured 29.7 -> 38.6; s6_s19 (with unknown, ref 38,555) 30.3 -> 39.3;
+                                                              # s36_s19 30.0 -> 38.9; s6_s36 (40,692 query) 30.7 -> 39.9; GPU 15.8 GiB
+    "lymph_s2_s19_nounk": {mem_gb: 48}                        # ESTIMATE: ref 47,833 -> 29.7 + 1.6 = 31.3 -> 40.6
+    "lymph_s6_s11_nounk": {mem_gb: 65, gpu_mem_gb: 30}        # ESTIMATE: 67,206 query cells -> 5.6 + 24.1 x 1.716 = 46.9 -> 61.0
+    "lymph_s6_s26_nounk": {mem_gb: 75, gpu_mem_gb: 36}        # ESTIMATE: 82,583 query cells -> 5.6 + 24.1 x 2.108 = 56.4 -> 73.3
+    "lymph_s4_s19": {mem_gb: 50}   # reference of 77,868 cells (2.02x section 6, 2.33x section 6 without 'unknown')

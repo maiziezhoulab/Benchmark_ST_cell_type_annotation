@@ -1,0 +1,160 @@
+# Axolotl telencephalon Stereo-seq (Wei et al. 2022, ARTISTA): development and regeneration.
+# Counts: layers['counts'] (X is log-normalised, and some original scripts normalised it again).
+# Label: obs['Annotation'] (all published runs).
+# Development rotations: dev_s57_s44 (a larger stage gap) and the reverse direction dev_s44_s54 (open-set case).
+# Regeneration folds: regen_rep13_rep2 and regen_rep23_rep1, with regen_rep12_rep3 the three leave-one-section-out
+# folds of the three 5-DPI sections (one animal). A regeneration claim needs the same direction in all 3 folds.
+# Simulated leave-types-out: regen_lto_rep12_rep3_<type> = regen_rep12_rep3 with one type removed from the
+# reference.
+#
+# Genes: the source var_names are composite strings with spaces, pipes and underscores
+# ('LOC101953204[nr]|ZNF850[hs] | AMEX60DD000003'; 21,826 of 27,184 regeneration genes). Seurat rewrites '|' and
+# '_' in feature names, so the standard inputs use the unique AMEX IDs of var['Gene'] as var_names
+# (same genes, same order) and keep the original string in var['source_var_name']. Delete `gene_col` to revert.
+#
+# Cell IDs: the source obs_names ('CELL.<n>') repeat across sections (23,954 of 24,656 regeneration IDs
+# and 32,614 of 36,198 development IDs are duplicated), and old outputs that concatenated reference and
+# query renamed the query's duplicates with make.unique ('CELL.3' -> 'CELL.3.1'). The standard
+# inputs therefore use cell_id = <tag>_<orig_id> (tags below) and keep the original ID in obs['orig_id'].
+family: axolotl
+
+sources:
+  development:
+    dataset: axolotl_development
+    counts: layers/counts
+    gene_col: Gene            # var_names = AMEX gene IDs (unique, R-safe); source names kept in var['source_var_name']
+    section_col: Batch
+    label_col: Annotation
+    spatial: obsm/spatial
+    id_prefix:
+      Stage44_telencephalon_rep2_FP200000239BL_E4: dev_s44
+      Stage54_telencephalon_rep2_DP8400015649BRD6_2: dev_s54
+      Stage57_telencephalon_rep2_DP8400015649BRD5_1: dev_s57
+      Meta_telencephalon_rep1_DP8400015234BLB2_1: dev_meta
+      Batch1_Adult_telencephalon_rep2_DP8400015234BLA3_1: dev_adult
+      Injury_control_FP200000239BL_E3: dev_injctrl
+    ref_obs: []
+    query_obs: []
+  regeneration:
+    dataset: axolotl_regeneration_5dpi
+    counts: layers/counts
+    gene_col: Gene            # var_names = AMEX gene IDs (unique, R-safe); source names kept in var['source_var_name']
+    section_col: Batch
+    label_col: Annotation
+    spatial: obsm/spatial     # the layout the published spatial methods used (sections side by side); != obs x_center/y_center
+    id_prefix:
+      Injury_5DPI_rep1_SS200000147BL_D2: regen_rep1
+      Injury_5DPI_rep2_SS200000147BL_D2: regen_rep2
+      Injury_5DPI_rep3_SS200000147BL_D3: regen_rep3
+    ref_obs: []
+    query_obs: []
+
+refs:
+  dev_stage54:
+    source: development
+    select: {sections: [Stage54_telencephalon_rep2_DP8400015649BRD6_2]}
+    description: Stage 54 section (2,929 cells)
+  dev_stage44:
+    source: development
+    select: {sections: [Stage44_telencephalon_rep2_FP200000239BL_E4]}
+    description: Stage 44 section (1,477 cells); reference of the reverse direction (R1-M4 amendment, DRAFT 2026-09-29; B6 2026-10-01)
+  dev_stage57:
+    source: development
+    select: {sections: [Stage57_telencephalon_rep2_DP8400015649BRD5_1]}
+    description: Stage 57 section (4,410 cells); reference of the D25 rotation dev_s57_s44 (B6 2026-10-01)
+  regen_rep1_rep2:
+    source: regeneration
+    select: {sections: [Injury_5DPI_rep1_SS200000147BL_D2, Injury_5DPI_rep2_SS200000147BL_D2]}
+    description: 5-DPI rep1 + rep2 (chip SS200000147BL_D2), as in every reported regeneration run
+  # regeneration folds: the other two leave-one-section-out references
+  regen_rep1_rep3:
+    source: regeneration
+    select: {sections: [Injury_5DPI_rep1_SS200000147BL_D2, Injury_5DPI_rep3_SS200000147BL_D3]}
+    description: 5-DPI rep1 + rep3 (chips SS200000147BL_D2 + D3; 8,106 + 8,372 = 16,478 cells); reference of the D25 fold regen_rep13_rep2
+  regen_rep2_rep3:
+    source: regeneration
+    select: {sections: [Injury_5DPI_rep2_SS200000147BL_D2, Injury_5DPI_rep3_SS200000147BL_D3]}
+    description: 5-DPI rep2 + rep3 (chips SS200000147BL_D2 + D3; 8,178 + 8,372 = 16,550 cells); reference of the D25 fold regen_rep23_rep1
+  # simulated leave-types-out: regen_rep1_rep2 (16,284 cells) minus one type
+  regen_rep1_rep2_minus_MCG:
+    source: regeneration
+    select: {sections: [Injury_5DPI_rep1_SS200000147BL_D2, Injury_5DPI_rep2_SS200000147BL_D2]}
+    drop_types: [MCG]
+    description: 5-DPI rep1 + rep2 without MCG (16,284 - 221 = 16,063 cells; R1-M4 leave-types-out)
+  regen_rep1_rep2_minus_wntEGC:
+    source: regeneration
+    select: {sections: [Injury_5DPI_rep1_SS200000147BL_D2, Injury_5DPI_rep2_SS200000147BL_D2]}
+    drop_types: [wntEGC]
+    description: 5-DPI rep1 + rep2 without wntEGC (16,284 - 855 = 15,429 cells; R1-M4 leave-types-out)
+  regen_rep1_rep2_minus_scgnIN:
+    source: regeneration
+    select: {sections: [Injury_5DPI_rep1_SS200000147BL_D2, Injury_5DPI_rep2_SS200000147BL_D2]}
+    drop_types: [scgnIN]
+    description: 5-DPI rep1 + rep2 without scgnIN (16,284 - 1,742 = 14,542 cells; R1-M4 leave-types-out)
+
+settings:
+  dev_s54_s44:
+    description: Stereo-seq development Stage 54 -> Stage 44 (reported Development_output configuration)
+    ref: dev_stage54
+    query: {source: development, select: {sections: [Stage44_telencephalon_rep2_FP200000239BL_E4]}}
+    eval: {reference_absent: truth_not_in_ref_types}
+    reported_outputs:
+      - Project/*/Development_output/merged_pred.csv
+      - Project/BANKSY/Development_output/Results.csv
+      - Project/STdeconvolve/Development_output/Results.csv
+      - Project/SpaGCN/Development_output/results.csv
+      - analysis/tables/preds_Development.csv.gz
+  dev_s44_s54:
+    description: Stereo-seq development Stage 44 -> Stage 54 (reverse direction; R1-M4 open-set case, amendment DRAFT 2026-09-29; B6 2026-10-01)
+    ref: dev_stage44
+    query: {source: development, select: {sections: [Stage54_telencephalon_rep2_DP8400015649BRD6_2]}}
+    eval: {reference_absent: truth_not_in_ref_types}
+  dev_s57_s44:
+    description: Stereo-seq development Stage 57 -> Stage 44 (D25 rotation, a larger stage gap; B6 2026-10-01)
+    ref: dev_stage57
+    query: {source: development, select: {sections: [Stage44_telencephalon_rep2_FP200000239BL_E4]}}
+    eval: {reference_absent: truth_not_in_ref_types}
+  regen_rep12_rep3:
+    description: Stereo-seq 5-DPI regeneration rep1 + rep2 -> rep3 (reported regeneration_output configuration; one animal, B3)
+    ref: regen_rep1_rep2
+    query: {source: regeneration, select: {sections: [Injury_5DPI_rep3_SS200000147BL_D3]}}
+    eval: {reference_absent: truth_not_in_ref_types}
+    reported_outputs:
+      - Project/*/regeneration_output/merged_pred.csv
+      - Project/BANKSY/regeneration_output/Results.csv
+      - Project/SpaGCN/regeneration_output/Results.csv
+      - Project/STdeconvolve/regeneration_output/deconProp_Injury_5DPI_rep3_SS200000147BL_D3.csv
+      - Project/CARD/regeneration_output/CARD_predictions.csv
+      - label_transfer/GraphST/regeneration_output/merged_pred.csv
+      - analysis/tables/preds_Regeneration.csv.gz
+  # ---- regeneration folds: each 5-DPI section is the query once, with the other two as the reference (with
+  # regen_rep12_rep3 above). One animal (rep1 and rep2 share chip SS200000147BL_D2).
+  regen_rep13_rep2:
+    description: Stereo-seq 5-DPI regeneration rep1 + rep3 -> rep2 (D25 fold; one animal, B3)
+    ref: regen_rep1_rep3
+    query: {source: regeneration, select: {sections: [Injury_5DPI_rep2_SS200000147BL_D2]}}
+    eval: {reference_absent: truth_not_in_ref_types}
+  regen_rep23_rep1:
+    description: Stereo-seq 5-DPI regeneration rep2 + rep3 -> rep1 (D25 fold; one animal, B3)
+    ref: regen_rep2_rep3
+    query: {source: regeneration, select: {sections: [Injury_5DPI_rep1_SS200000147BL_D2]}}
+    eval: {reference_absent: truth_not_in_ref_types}
+  # ---- simulated leave-types-out: regen_rep12_rep3 with ONE type removed from the reference; query rep3 (as
+  # regen_rep12_rep3, the full-reference counterpart of the within-cell paired control). The 406 natural novel
+  # cells (Oligo 43, ntng1IN 363) are excluded from the negatives and analysed separately. eval keys are
+  # evaluation-side only (truth_manifest.json).
+  regen_lto_rep12_rep3_MCG:
+    description: R1-M4 leave-types-out, regeneration rep1 + rep2 without MCG -> rep3 (distinct lineage; 164 query cells)
+    ref: regen_rep1_rep2_minus_MCG
+    query: {source: regeneration, select: {sections: [Injury_5DPI_rep3_SS200000147BL_D3]}}
+    eval: {reference_absent: truth_not_in_ref_types, held_out_types: [MCG], held_out_case: distinct lineage, natural_novel_types: [Oligo, ntng1IN]}
+  regen_lto_rep12_rep3_wntEGC:
+    description: R1-M4 leave-types-out, regeneration rep1 + rep2 without wntEGC (sfrpEGC, ribEGC, reaEGC retained) -> rep3 (close sibling; 268 query cells)
+    ref: regen_rep1_rep2_minus_wntEGC
+    query: {source: regeneration, select: {sections: [Injury_5DPI_rep3_SS200000147BL_D3]}}
+    eval: {reference_absent: truth_not_in_ref_types, held_out_types: [wntEGC], held_out_case: close sibling, natural_novel_types: [Oligo, ntng1IN]}
+  regen_lto_rep12_rep3_scgnIN:
+    description: R1-M4 leave-types-out, regeneration rep1 + rep2 without scgnIN (other interneurons retained) -> rep3 (interneuron sibling; 198 query cells)
+    ref: regen_rep1_rep2_minus_scgnIN
+    query: {source: regeneration, select: {sections: [Injury_5DPI_rep3_SS200000147BL_D3]}}
+    eval: {reference_absent: truth_not_in_ref_types, held_out_types: [scgnIN], held_out_case: interneuron sibling, natural_novel_types: [Oligo, ntng1IN]}

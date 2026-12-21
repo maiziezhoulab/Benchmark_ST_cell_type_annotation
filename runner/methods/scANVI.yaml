@@ -1,0 +1,108 @@
+name: scANVI
+description: >-
+  scvi-tools SCVI (query + reference, batch_key tech) -> SCANVI.from_scvi_model (reference labels, query
+  'Unknown'), as in the original scripts in scVI/. pred.csv = SCANVI.predict() for the query cells
+  (C_scANVI, as published; kidney: the 26 original snRNA labels recoded to the 20 types as in
+  Analysis/Figure6C.ipynb); probs.csv = predict(soft=True) (kidney: summed into the 20 types); native.csv =
+  C_scANVI, score_max, n_tied_max (+ kidney: pred_summed_argmax, source_prob::<26 labels>).
+language: python
+env: ${env_roots.rebuilt_envs}/DestVI          # rebuild of the environment the scANVI scripts ran in ("conda activate DestVI")
+env_export: runner/envs/DestVI.{yml,explicit.txt,pip.txt}   # export of this rebuild; shared with DestVI
+env_status: >-
+  Rebuilt from the export of the environment the published scANVI runs used (the DestVI environment; the
+  original scripts scVI/scANVI_regeneration.py and scANVI_scNucleus.py name it), with the same versions:
+  python 3.9, scvi-tools 1.1.6.post2, torch 2.8.0 (CUDA 12.8), scanpy 1.10.3.
+interpreter: python
+launcher: conda_run
+env_vars: {}                             # NUMBA_CACHE_DIR: runner-managed (site numba_cache_dir); yf_py_helpers.py sets it only for direct runs
+adapter: adapters/scanvi.py
+gpu: true
+threads: 16
+timeout_h: null
+expected_runtime: >-
+  One GPU, 5-10 min per full run when alone (scvi's default epoch count shrinks for large data): merfish
+  5-8 min, snrna 8-10 min, kidney 10-12 min (up to 25 min when sharing the GPU), lymph about 10 min,
+  development about 2 min, regeneration about 5 min. Peak RAM 2-3 GB, GPU memory about 0.5 GB. Smoke tests
+  about 2 min. Details in docs/methods/scANVI.md.
+stochastic: true
+default_seeds: [0, 1, 2, 3, 4]
+default_params:
+  shared_only: true                      # anndata.concat([st, sc]) = inner join on genes
+  spatial_mode: real                     # spatial ablation switch; scANVI never reads coordinates
+  float32_matmul_precision: high
+  drop_zero_count_ref_cells: true        # 29 pooled-kidney nuclei have no count on the shared genes -> NaN
+  train_on_source_labels: true           # use source_label_key (+ label_recode after prediction) where set
+  source_label_key: null                 # null = label the reference with ref.obs['cell_type']
+  label_recode: {}
+  normalize_target_sum: 10000            # sc.pp.normalize_total(adata, target_sum=1e4) (HVG input only)
+  hvg_flavor: seurat_v3
+  hvg_n_top: 2000
+  hvg_kwargs: {}                         # extra highly_variable_genes args (original scripts: none)
+  n_layers: 2                            # SCVI(adata, n_layers=2, n_latent=30, ...) in every original script
+  n_latent: 30
+  scvi_model_kwargs: {gene_likelihood: nb, use_batch_norm: none, use_layer_norm: both}
+  scvi_train_kwargs: {}                  # scvi_model.train() -> default max_epochs heuristic (kidney: 35)
+  scanvi_train_kwargs: {max_epochs: 20, n_samples_per_label: 100, batch_size: 256}
+  setting_overrides:
+    "merfish_*":                         # original MERFISH script (scVI/scANVI_Mouse.py): HVG 500, SCVI defaults, SCANVI batch 128
+      hvg_n_top: 500
+      scvi_model_kwargs: {}
+      scanvi_train_kwargs: {max_epochs: 20, n_samples_per_label: 100}
+    "lymph_*":                           # original lymph-node script (scVI/scANVI_lymph.py): HVG 2000, SCVI defaults, SCANVI batch 128
+      scvi_model_kwargs: {}
+      scanvi_train_kwargs: {max_epochs: 20, n_samples_per_label: 100}
+    "snrna*": {hvg_n_top: 3000}          # scVI/scANVI_scNucleus.py
+    "regen_*": {hvg_n_top: 3000}         # scVI/scANVI_regeneration.py
+    "kidney_*":                          # scVI/scANVI_Kidney.py (other values = the defaults above)
+      source_label_key: name             # scVI/scANVI_Kidney.py L133: celltype_scanvi = obs['name'] (26 original labels)
+      label_recode:                      # the `mapping` in Analysis/Figure6C.ipynb (the same map the input export uses)
+        MTAL: TAL
+        CTAL1: TAL
+        CTAL2: TAL
+        CNT: CNT
+        DCT-CNT: CNT
+        EC1: EC
+        EC2: EC
+        PC1: PC
+        PC2: PC
+        NewPT1: Inj_PT
+        NewPT2: FR_PT
+        "Mø": Immune
+        Tcell: Immune
+    "dev_*":                            # scVI/scVI_Development.ipynb, the notebook that wrote the published labels (not scANVI_Developmental.py)
+      scvi_model_kwargs: {}              # SCVI(adata, n_layers=2, n_latent=30): scvi defaults (not nb/none/both as in the later .py rewrites)
+      scvi_train_kwargs: {max_epochs: 400, early_stopping: true, early_stopping_patience: 20}   # stopped at epoch 173 in the notebook
+      scanvi_train_kwargs: {max_epochs: 20, n_samples_per_label: null, batch_size: 128}
+      # HVG 2000 (the default above); no counts overwrite after HVG in the notebook (the adapter never overwrites)
+smoke_params: {hvg_kwargs: {span: 0.5}}   # smoke only: seurat_v3 loess (span 0.3) is singular on the 500-cell lymph subset
+variants:
+  default: {params: {}}
+  labels20:
+    description: >-
+      Kidney only: the reference labelled with the 20 recoded types (cell_type) instead of the 26 original
+      snRNA labels used by the original kidney script. Not used.
+    params: {train_on_source_labels: false}
+provenance: >-
+  Follows the original scripts in scVI/ (scANVI_Mouse.py, scANVI_scNucleus.py, scANVI_Kidney.py,
+  scANVI_lymph.py, scANVI_regeneration.py); for the development data it follows scVI/scVI_Development.ipynb,
+  the notebook that wrote the published labels (SCVI defaults, early stopping, SCANVI batch 128), not the later rewrite
+  scANVI_Developmental.py. Kidney labels recoded as in Analysis/Figure6C.ipynb. Changes: raw counts from the
+  standard inputs (the lymph-node and regeneration scripts pass the log-normalised X as counts), the counts
+  layer kept raw after the HVG step (the kidney, snRNA and regeneration scripts replace it with the
+  log-normalised X), plotting skipped,
+  seeds from --seed, and a batch-size retry when the last minibatch holds one cell. Details in
+  docs/methods/scANVI.md.
+
+# expected peak RAM for the job-list scheduler (run.py --max-mem-gb); measured values in docs/methods/scANVI.md
+resources:
+  mem_gb: 5                     # measured peaks: merfish 2.1 GB, kidney (pooled) 2.5 GB, lymph 3.0 GB
+  timeout_h: 6                  # full runs 8-14 min
+  gpu_mem_gb: 2                 # measured peaks 0.4-0.5 GiB incl. the CUDA context
+  setting_overrides:
+    "snrna*": {mem_gb: 8}       # estimate: 52,623-nucleus atlas
+    "regen_*": {mem_gb: 8}      # estimate: 27,184 shared genes
+    # other lymph-node section pairs (estimates): the measured lymph_s6_s19 peak (2.9 GiB; 38,555 + 39,167
+    # cells) x max(reference ratio, query ratio) + 5%, rounded up to 5. The other lymph pairs stay at 5.
+    "lymph_s6_s11_nounk": {mem_gb: 10}   # 67,206 query cells: 2.9 x 1.716 = 5.0 -> 5.2 -> 10
+    "lymph_s6_s26_nounk": {mem_gb: 10}   # 82,583 query cells: 2.9 x 2.108 = 6.1 -> 6.4 -> 10
+    "lymph_s4_s19": {mem_gb: 10}   # reference section 4: 77,868 cells (x2.02 the section-6 reference, x2.33 s6_nounk)

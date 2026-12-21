@@ -1,0 +1,149 @@
+# Human metastatic lymph node, Open-ST (GSE251926): section 6 -> section 19 (published pair).
+#
+# Counts: layers['raw'] (X is log-normalised, and some original scripts normalised it again). Label:
+# obs['annotation'] = the column the original scripts copy into 'original_clusters' (Tangram/tangram_humanLymph.py
+# L17; identical for every cell of sections 6 and 19).
+# 'unknown' (13% of cells) is kept in the truth of every setting (it stays in the query).
+# - lymph_s6_s19 (as published): 'unknown' is also a reference type, as in every published run. In the revision
+#   this became a sensitivity row.
+# - *_nounk settings: the reference drops 'unknown' (drop_types); the query and its truth are unchanged. Truth
+#   'unknown' is excluded from scoring; it is also reference-absent there.
+# - 6 replicate pairs, all *_nounk: reference varied at query 19 (2 -> 19, 36 -> 19) and query rotated from
+#   reference 6 (6 -> 7, 11, 26, 36).
+# - lymph_s6v7_s19_nounk = lymph_s6_s19_nounk + a labelled validation block (section 7, without 'unknown';
+#   `validation_ref`, written as val.h5ad) for the foundation models' section-7 sensitivity row.
+# - lymph_s4_s19 is the main and only lymph setup of the revision: reference = section 4, the section the dataset
+#   authors annotated de novo, keeping 'unknown'. It replaces 6 -> 19, the replicate pairs and the section-7 row;
+#   those stay defined so that existing run folders still resolve, but their results are out of scope.
+family: lymph
+
+sources:
+  lymph:
+    dataset: lymph_openst_3d
+    counts: layers/raw
+    section_col: n_section
+    label_col: annotation
+    spatial: obsm/spatial
+    extra_obsm: [spatial_3d_aligned]
+    ref_obs: []
+    query_obs: []
+
+refs:
+  lymph_s6:
+    source: lymph
+    select: {sections: ['6']}
+    drop_types: []            # put [unknown] here to drop the placeholder class from the reference
+    description: Open-ST section 6 (38,555 cells)
+  # the reference without the placeholder class 'unknown' (*_nounk settings)
+  lymph_s6_nounk:
+    source: lymph
+    select: {sections: ['6']}
+    drop_types: [unknown]
+    description: Open-ST section 6 without 'unknown' (38,555 - 5,161 = 33,394 cells; Q15)
+  lymph_s2_nounk:
+    source: lymph
+    select: {sections: ['2']}
+    drop_types: [unknown]
+    description: Open-ST section 2 without 'unknown' (55,400 - 7,567 = 47,833 cells; Q2/Q15)
+  lymph_s36_nounk:
+    source: lymph
+    select: {sections: ['36']}
+    drop_types: [unknown]
+    description: Open-ST section 36 without 'unknown' (40,692 - 4,909 = 35,783 cells; Q2/Q15)
+  # labelled validation block (reference side), used only as `validation_ref`
+  lymph_s7_nounk:
+    source: lymph
+    select: {sections: ['7']}
+    drop_types: [unknown]
+    description: Open-ST section 7 without 'unknown' (27,542 - 1,544 = 25,998 cells; Q40 validation block)
+  # the section the dataset authors annotated de novo, as the reference; keeps 'unknown' (as published)
+  lymph_s4:
+    source: lymph
+    select: {sections: ['4']}
+    drop_types: []
+    description: Open-ST section 4, the authors' de novo annotated section (77,868 cells, 17 labels incl. 7,588 'unknown'; X17)
+
+settings:
+  lymph_s6_s19:
+    description: Open-ST lymph node section 6 -> section 19 (reported HumanLymph_output configuration)
+    ref: lymph_s6
+    query: {source: lymph, select: {sections: ['19']}}
+    eval:
+      placeholder_types: [unknown]
+      placeholder_note: "X16: 'unknown' is not a cell type; the unified rule (pending) excludes it as truth and treats a predicted 'unknown' as a placeholder"
+    reported_outputs: &lymph_s19_reported
+      - Project/*/HumanLymph_output/merged_pred.csv
+      - Project/BANKSY/HumanLymph_output/Results.csv
+      - Project/STdeconvolve/HumanLymph_output/Results.csv
+      - Project/SpaGCN/HumanLymph_output/results.csv
+      # foundation-model outputs of the published runs; their cell-ID layouts differ (id_transform)
+      - Project/scGPT/HumanLymph_head_tuning/merged_pred.csv
+      - Project/scGPT/HumanLymph_reference_mapping/merged_pred.csv
+      - {glob: Project/scGPT/HumanLymph_partial_fine_tuning/merged_pred.csv, id_transform: 'regex_strip:-\d+$'}
+      - Project/scCello/*/merged_pred.csv
+      - {glob: Project/Nicheformer/*/merged_pred.csv, id_transform: 'positional:38555'}
+      - Project/SToFM/*/merged_pred.csv
+      - analysis/tables/preds_LymphNode.csv.gz
+
+  # ---- reference without 'unknown'; query and truth = lymph_s6_s19
+  lymph_s6_s19_nounk:
+    description: Open-ST lymph node section 6 without 'unknown' -> section 19 (Q15 main; query = lymph_s6_s19)
+    ref: lymph_s6_nounk
+    query: {source: lymph, select: {sections: ['19']}}
+    eval: &nounk_eval
+      placeholder_types: [unknown]
+      placeholder_note: "X16b / Q15: 'unknown' is not a cell type. It stays in the query and in the truth; truth 'unknown' cells are excluded from scoring (X16b). The reference has no 'unknown' class, so they are also reference-absent by the R1 rule; drop placeholder_types before any analysis of reference-absent cells"
+    reported_outputs: *lymph_s19_reported
+
+  # ---- replicate pairs, reference without 'unknown'. (a) reference varied at a fixed query 19
+  lymph_s2_s19_nounk:
+    description: Open-ST lymph node section 2 without 'unknown' -> section 19 (Q2 replicate, reference varied)
+    ref: lymph_s2_nounk
+    query: {source: lymph, select: {sections: ['19']}}
+    eval: *nounk_eval
+  lymph_s36_s19_nounk:
+    description: Open-ST lymph node section 36 without 'unknown' -> section 19 (Q2 replicate, reference varied)
+    ref: lymph_s36_nounk
+    query: {source: lymph, select: {sections: ['19']}}
+    eval: *nounk_eval
+  # (b) query rotated from reference 6 (section 7 stays a query here; it is the validation block only in the
+  #     foundation-model section-7 row, lymph_s6v7_s19_nounk)
+  lymph_s6_s7_nounk:
+    description: Open-ST lymph node section 6 without 'unknown' -> section 7 (Q2 replicate, query rotated)
+    ref: lymph_s6_nounk
+    query: {source: lymph, select: {sections: ['7']}}
+    eval: *nounk_eval
+  lymph_s6_s11_nounk:
+    description: Open-ST lymph node section 6 without 'unknown' -> section 11 (Q2 replicate, query rotated)
+    ref: lymph_s6_nounk
+    query: {source: lymph, select: {sections: ['11']}}
+    eval: *nounk_eval
+  lymph_s6_s26_nounk:
+    description: Open-ST lymph node section 6 without 'unknown' -> section 26 (Q2 replicate, query rotated)
+    ref: lymph_s6_nounk
+    query: {source: lymph, select: {sections: ['26']}}
+    eval: *nounk_eval
+  lymph_s6_s36_nounk:
+    description: Open-ST lymph node section 6 without 'unknown' -> section 36 (Q2 replicate, query rotated)
+    ref: lymph_s6_nounk
+    query: {source: lymph, select: {sections: ['36']}}
+    eval: *nounk_eval
+
+  # ---- foundation-model section-7 validation sensitivity row (train 6 / validate 7 / test 19), no 'unknown'.
+  # ref.h5ad and the query are those of lymph_s6_s19_nounk; val.h5ad = the labelled validation block (section 7
+  # without 'unknown'; reference-side data, not query truth; for model selection only).
+  lymph_s6v7_s19_nounk:
+    description: Open-ST lymph node section 6 without 'unknown' (+ validation block section 7 without 'unknown') -> section 19 (Q40 FM sensitivity row)
+    ref: lymph_s6_nounk
+    validation_ref: lymph_s7_nounk
+    query: {source: lymph, select: {sections: ['19']}}
+    eval: *nounk_eval
+    reported_outputs: *lymph_s19_reported
+  # ---- the main and only lymph setup of the revision (replaces 6 -> 19, the replicate pairs and the section-7 row)
+  lymph_s4_s19:
+    description: Open-ST lymph node section 4 (with 'unknown') -> section 19 (main lymph setting since 2026-10-07)
+    ref: lymph_s4
+    query: {source: lymph, select: {sections: ['19']}}
+    eval:
+      placeholder_types: [unknown]
+      placeholder_note: "X16b: 'unknown' is not a cell type. Truth 'unknown' cells stay in the query and are excluded from scoring; a predicted 'unknown' is an error but not a class. The reference keeps 'unknown' (as published; Yunfei 2026-10-07)"

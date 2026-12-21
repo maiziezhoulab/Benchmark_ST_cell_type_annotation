@@ -1,0 +1,112 @@
+name: cell2location
+description: >-
+  cell2location, documented two-step workflow: RegressionModel reference signatures, then the default
+  Cell2location spatial model. pred.csv = argmax of q05_cell_abundance_w_sf; probs.csv = q05 abundances;
+  native.csv = argmax of the posterior mean abundances, score_max, n_tied_max, all_zero,
+  q05_total_abundance.
+language: python
+env: ${env_roots.rebuilt_envs}/c2l            # built for these reruns (cell2location 0.1.5, scvi-tools 1.3.3, torch 2.3.1+cu121)
+env_status: >-
+  New environment, built for these reruns because the environment of the published cell2location runs no
+  longer exists: cell2location 0.1.5, scvi-tools 1.3.3, pyro-ppl 1.9.1, torch 2.3.1+cu121, lightning 2.5.5.
+env_export: runner/envs/c2l.{yml,explicit.txt,pip.txt}   # explicit.txt lists the conda packages only, pip.txt
+                                        # the pip packages; job.json records their sha256 (env.exports_sha256)
+interpreter: python
+launcher: conda_run
+env_vars: {}                            # NUMBA_CACHE_DIR: runner-managed (site numba_cache_dir); yf_py_helpers.py sets it only for direct runs
+adapter: adapters/cell2location.py
+gpu: true
+threads: 16
+timeout_h: null
+expected_runtime: >-
+  Full runs train 30,000 full-batch epochs on one GPU. Measured or extrapolated under CPU contention, so
+  upper bounds: merfish about 50-55 min, snrna about 55 min, kidney about 1.4 h with 70-145 GB RAM during
+  the posterior export, lymph 1.5-2.5 h, development 0.7 h, regeneration 1.5 h. Smoke tests (3,000 epochs)
+  take 3-6 min. Details in docs/methods/cell2location.md.
+stochastic: true
+default_seeds: [0, 1, 2]           # seeds 0 and 1 agree on 98% of MERFISH cells; job lists can ask for more seeds
+default_params:
+  shared_only: true
+  spatial_mode: real              # spatial ablation switch; cell2location never uses the coordinates
+  # --- reference (tutorial values) ---
+  filter_genes: {cell_count_cutoff: 5, cell_percentage_cutoff2: 0.03, nonz_mean_cutoff: 1.12}   # tutorial filter: whole-transcriptome
+                                  # queries (lymph, dev, regen); null on the targeted panels (overrides below)
+  ref_batch_key: null             # the tutorial's 'Sample'; set per setting below (None if single-valued)
+  ref_categorical_covariate_keys: []
+  ref_max_epochs: 250
+  ref_batch_size: 2500
+  ref_train_size: 1
+  ref_lr: 0.002
+  ref_sample_kwargs: {num_samples: 1000, batch_size: 2500}
+  # --- spatial model (tutorial values; N_cells_per_location = 1 at single-cell resolution) ---
+  N_cells_per_location: 1
+  detection_alpha: 20
+  model_kwargs: {}                # default model class (LocationModelLinearDependentWMultiExperimentLocationBackgroundNormLevelGeneAlphaPyroModel)
+  max_epochs: 30000
+  batch_size: null                # full data per step
+  train_size: 1
+  lr: 0.002
+  sample_kwargs: {num_samples: 1000, batch_size: n_obs}
+  drop_mt_genes: {regex: "^(MT|mt|Mt)-"}   # tutorial: MT genes removed from the spatial data before mapping
+                                           # (lymph: 37 human MT- genes; 0 in the MERFISH/Xenium panels)
+  setting_overrides:
+    # No reference gene filter on the targeted panels (< 1,000 genes: merfish 500, snrna 432, kidney 296). The
+    # tutorial filter is meant for whole-transcriptome references; on panels it drops weakly expressed marker
+    # genes (MERFISH: keeps 361 of 500). The tutorial filter on panels is variant tutorial_gene_filter (sensitivity row)
+    "merfish_*": {ref_batch_key: section, filter_genes: null}                 # 14-17 reference sections
+    "regen_*":   {ref_batch_key: section}                                     # rep1, rep2
+    "kidney_*":  {ref_batch_key: orig.ident, filter_genes: null}              # 20+ snRNA samples
+    "snrna*":    {ref_batch_key: orig.ident, ref_categorical_covariate_keys: [dataset], filter_genes: null}  # 32 samples, 6 studies
+smoke_params: {max_epochs: 3000}   # the smoke test checks the plumbing only; the runtimes above come from full runs
+variants:
+  default: {params: {}}
+  no_gene_filter:
+    description: >-
+      No reference gene filter (keeps every shared gene). Sensitivity row for the whole-transcriptome settings
+      (lymph_*, dev_*, regen_*), not in the paper's figures. On the panel settings (merfish_*, snrna*, kidney_*)
+      it has the same parameters as default.
+    params: {filter_genes: null}
+  tutorial_gene_filter:
+    description: >-
+      The tutorial's reference gene filter (filter_genes 5 / 0.03 / 1.12) on every setting. Sensitivity row for
+      the panel settings (merfish_*, snrna*, kidney_*), where the default has no filter, not in the paper's
+      figures; identical to default for lymph_*, dev_*, regen_*.
+    params: {filter_genes: {cell_count_cutoff: 5, cell_percentage_cutoff2: 0.03, nonz_mean_cutoff: 1.12}}
+provenance: >-
+  Follows the documented cell2location workflow (tutorial "Mapping human lymph node cell types to 10X
+  Visium with Cell2location", cell2location.readthedocs.io), with N_cells_per_location = 1 for
+  single-cell-resolution data and no reference gene filter on targeted gene panels. The original benchmark
+  pipeline (cell2location/cell2l_pipeline.py, run by cell2location/run_cell2l_sweep.sh: NoMG model class, 50/300 epochs,
+  detection_alpha 50, a --seed option without effect) is not reused. Details in docs/methods/cell2location.md.
+
+# expected peak RAM for the job-list scheduler (run.py --max-mem-gb); measured values in docs/methods/cell2location.md
+resources:
+  mem_gb: 15
+  timeout_h: 12                   # measured/extrapolated 0.7-2.5 h per run under contention
+  gpu_mem_gb: 3                   # measured peaks: merfish 0.7 GiB, kidney smoke 0.37,
+                                  # lymph smoke 0.85 (incl. the ~0.3 GiB CUDA context); lets --jobs-per-gpu > 1 count it
+  setting_overrides:
+    "lymph_*": {mem_gb: 40, gpu_mem_gb: 12}   # RAM estimate: export ~ n_obs x (2 n_types + 53) x 1000 draws; 39,167 x 83 -> ~32 GiB.
+                                  # GPU (estimate): full-batch spatial model on n_obs x ~4,430 genes (the tutorial filter),
+                                  # ~10 float32 copies of 39,167 x 4,428 (0.65 GiB each) + CUDA context
+    # other lymph-node section pairs: RAM model fitted to the measured runs, baseline ~3 GiB +
+    # 9.5e-6 GiB x n_locations x (2 n_types + 53), 14 types (no 'unknown') -> 81, + 5%, rounded up to 5.
+    # lymph_s2_s19: same query as s19 but a 47,833-cell reference (reference-model export) -> +5 GiB margin.
+    "lymph_s2_s19_nounk": {mem_gb: 45}
+    "lymph_s6_s11_nounk": {mem_gb: 60, gpu_mem_gb: 20, timeout_h: 24}   # 67,206 cells: 3 + 51.7 = 54.7 -> 57.4 -> 60
+    "lymph_s6_s26_nounk": {mem_gb: 75, gpu_mem_gb: 24, timeout_h: 24}   # 82,583 cells: 3 + 63.5 = 66.5 -> 69.9 -> 75
+    "snrna*":  {mem_gb: 20}       # estimate: 6,602 x (2 x 84 + 53) -> ~15.5 GiB
+    "kidney_*": {mem_gb: 100}     # ~95 GB peak during the posterior export on the 126,578-nucleus pooled reference
+    # per section: the Hour4L peak (95 GB at 103,460 query cells) scaled by query cells, +5%, rounded up to 5
+    "kidney_ShamR": {mem_gb: 85}
+    "kidney_Hour12L": {mem_gb: 105}
+    "kidney_Day2R": {mem_gb: 110}
+    "kidney_Hour12R": {mem_gb: 110}
+    "kidney_ShamL": {mem_gb: 110}
+    "kidney_Hour4R": {mem_gb: 115}
+    "kidney_Day2L": {mem_gb: 115}
+    "kidney_Day14R": {mem_gb: 115}
+    "kidney_Week6R": {mem_gb: 125}
+    "kidney_Day14L": {mem_gb: 130}
+    "kidney_Week6L": {mem_gb: 145}
+    "lymph_s4_s19": {mem_gb: 75, gpu_mem_gb: 25}   # reference section 4: 77,868 cells (x2.02 the section-6 reference, x2.33 s6_nounk)

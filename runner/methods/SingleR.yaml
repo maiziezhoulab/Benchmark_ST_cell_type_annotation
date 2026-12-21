@@ -1,0 +1,64 @@
+name: SingleR
+description: >-
+  SingleR (de.method = "wilcox") on Seurat LogNormalize (scale factor 1e4) values of the reference
+  and the query, as in the published runs. pred.csv = labels, SingleR's own label; probs.csv = the per-type
+  scores; native.csv = labels, pruned.labels, delta.next, max_score.
+language: R
+env: null
+interpreter: ${rscript}               # system R 4.5.0
+launcher: direct
+interpreter_args: ["--no-init-file"]
+r_libs_user: ${r_libs.r45}      # SingleR 2.10.0, Seurat 5.3.1
+env_status: >-
+  Same R library as the published runs: R 4.5.0, SingleR 2.10.0, Seurat 5.3.1, SeuratObject 5.2.0,
+  SingleCellExperiment 1.30.1, beachmat 2.24.0, BiocParallel 1.42.2. The published MERFISH labels
+  reproduce exactly.
+adapter: adapters/singler.R
+gpu: false
+threads: 8
+timeout_h: null
+stochastic: false
+default_seeds: [0]
+expected_runtime: >-
+  Smoke test 10-22 s / <2.2 GiB; merfish_F4C_k17 39 s / 1.4 GiB; kidney_Hour4L 13 min / 70 GiB (8 threads;
+  most of the memory goes to ScaleData on all 27,133 reference genes, which does not affect the labels).
+resources:
+  mem_gb: 4
+  setting_overrides:
+    "kidney_*": {mem_gb: 80}
+    "lymph_*": {mem_gb: 45}      # lymph_s6_s19: 36.3 GiB / 295 s measured (8 threads), mostly the dense
+                                 # scale.data of the 28,943-gene reference
+    # Lymph node replicate pairs. ScaleData runs on the reference and on the query (both dense, all genes),
+    # so the peak grows with both sizes: scaled by max(reference ratio, query ratio) against lymph_s6_s19
+    # (38,555 / 39,167 cells), + 5%, rounded up to a multiple of 5 GiB (of 10 above 100 GiB)
+    "lymph_s2_s19_nounk": {mem_gb: 50}   # reference 47,833 (x 1.241): 45.0 -> 47.3 -> 50
+    "lymph_s6_s11_nounk": {mem_gb: 70}   # query 67,206 (x 1.716): 62.3 -> 65.4 -> 70
+    "lymph_s6_s26_nounk": {mem_gb: 85}   # query 82,583 (x 2.108): 76.5 -> 80.4 -> 85
+    "snrna*": {mem_gb: 30}       # snrna_F4C: 22.5 GiB / 2 min measured (8 threads; 23,901-gene atlas)
+    "regen_*": {mem_gb: 18}      # regen_rep12_rep3: 13.2 GiB / 1.5 min measured (8 threads)
+    "lymph_s4_s19": {mem_gb: 80}   # reference of 77,868 cells (2.02x section 6, 2.33x section 6 without 'unknown')
+default_params:
+  shared_only: false            # the published runs normalised each dataset over all its genes; SingleR
+                                # restricts to the common genes itself
+  normalization_method: LogNormalize   # NormalizeData(normalization.method = "LogNormalize",
+  scale_factor: 10000                  #               scale.factor = 10000)   as in singleR_mouse.r
+  scale_data: true              # ScaleData() as in the original scripts; SingleR reads logcounts only, so
+                                # it does not change the result (costs time/memory on large references)
+  de_method: wilcox             # SingleR(..., de.method = "wilcox")   as in singleR_mouse.r
+  num_threads: threads          # SingleR num.threads ('threads' = --threads; published runs: 1, SerialParam;
+                                # the labels do not depend on it)
+  label_field: labels           # pred.csv source: labels (or pruned.labels, variant pruned); both are in
+                                # native.csv
+  spatial_mode: real            # real / none / permuted coordinates (spatial ablation); SingleR ignores coordinates, no effect
+smoke_params: {}
+variants:
+  default: {params: {}}
+  pruned:
+    description: pred = pruned.labels (NA -> unassigned); not used
+    params: {label_field: pruned.labels}
+provenance: >-
+  SingleR/singleR_mouse.r (MERFISH), SingleR/SingleR_Kidney.r (kidney), SingleR/humanLymph_SingleR.r,
+  SingleR/Development_SingleR.r, SingleR/regeneration_SingleR.r and SingleR/SingleR_scNucleus.r. The
+  exact script behind the published kidney labels was not kept; SingleR_Kidney.r makes the same calls.
+  Changes: the adapter reads the runner's raw-count inputs (the original kidney and lymph-node scripts take
+  the normalised X as counts), and SingleR runs with num.threads = --threads. Details in docs/methods/SingleR.md.

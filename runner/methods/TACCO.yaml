@@ -1,0 +1,52 @@
+name: TACCO
+description: >-
+  TACCO tc.tl.annotate (default method 'OT') of the query with the reference, exactly as in the original
+  benchmark notebooks/scripts. pred.csv = idxmax of obsm['ClusterName'] (the published 'max_col');
+  probs.csv = obsm['ClusterName'] (per-type annotation weights, rows sum to 1); native.csv = max_val,
+  n_tied_max, all_zero.
+language: python
+env: ${env_roots.producer_envs}/TACCO_env      # read-only, used by path
+env_status: >-
+  Conda env TACCO_env (tacco 0.4.0.post1, python 3.13.7), used read-only. In it the runner reproduces the published MERFISH k = 17 labels and the
+  published kidney Hour4L labels (with the matching time-point reference) 100%.
+interpreter: python
+launcher: conda_run
+env_vars: {}                            # NUMBA_CACHE_DIR: runner-managed (site numba_cache_dir); yf_py_helpers.py sets it only for direct runs
+adapter: adapters/tacco.py
+gpu: false
+threads: 16
+timeout_h: null                         # keep null: a non-null top-level value would take precedence over resources.timeout_h (run.py job_timeout_h)
+expected_runtime: >-
+  16 threads: smoke test 10-40 s; merfish_F4C_k17 4.3 s / 394 MiB; kidney_Hour4L (pooled 126,578-nucleus
+  reference) 10.3 s / 1.8 GiB; lymph_s6_s19 10.4 s / 1.5 GiB.
+stochastic: false                       # deterministic (10 seeds byte-identical in the original development run)
+default_seeds: [0]
+default_params:
+  shared_only: false        # the original scripts pass full objects; TACCO intersects the genes itself
+  spatial_mode: real        # spatial ablation; TACCO never reads coordinates (none = drop them, permuted = runner)
+  annotate_kwargs: {}       # extra tc.tl.annotate arguments (defaults: method 'OT', bisections None, ...)
+  setting_overrides:        # per-setting values of the original scripts (fnmatch on setting_id); assume_valid_counts
+                            # only skips TACCO's count check, so it changes nothing on raw integer counts
+    "kidney_*": {annotate_kwargs: {assume_valid_counts: true}}   # Kidney_TACCO.py L112-119
+    "lymph_*":  {annotate_kwargs: {assume_valid_counts: true}}   # lymph_tacco.py L81-88
+    "dev_*":    {annotate_kwargs: {assume_valid_counts: true}}   # development_TACCO.py L83-90
+    "regen_*":  {annotate_kwargs: {assume_valid_counts: true}}   # regeneration_TACCO.py L96-103
+    # merfish_* (Mouse_TACCO.ipynb cell 2) and snrna* (MouseSpinal_scNucleus.ipynb cell 4): no extra args
+smoke_params: {}
+variants:
+  default: {params: {}}
+provenance: >-
+  TACCO/Mouse_TACCO.ipynb cell 2 (MERFISH), TACCO/MouseSpinal_scNucleus.ipynb cell 4 (snRNA), TACCO/Kidney_TACCO.py,
+  TACCO/lymph_tacco.py, TACCO/development_TACCO.py and TACCO/regeneration_TACCO.py, all with the same
+  tc.tl.annotate call. Changes: standard inputs (raw counts; on the lymph-node source, which has no counts layer,
+  the original script annotates the log-normalised X),
+  the kidney reference pools all six time points instead of the matching time point, probabilities are saved, and
+  the seed is recorded. Details in docs/methods/TACCO.md.
+
+# expected peak RAM for the job-list scheduler (runner --max-mem-gb)
+resources:
+  mem_gb: 4                     # peaks: merfish 0.4 GB, lymph 1.5 GB, kidney (pooled reference) 1.8 GB
+  timeout_h: 6
+  setting_overrides:
+    "regen_*": {mem_gb: 16}     # estimate: 27,184 genes (not yet measured)
+    "lymph_s4_s19": {mem_gb: 5}   # reference of 77,868 cells (2.02x section 6, 2.33x section 6 without 'unknown')

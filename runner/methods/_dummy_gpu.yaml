@@ -1,0 +1,22 @@
+name: _dummy_gpu
+description: >-
+  Test method: allocates gpu_alloc_mib of CUDA memory with torch for hold_s seconds, then writes the
+  _dummy outputs. Tests the peak_gpu_mib measurement and GPU scheduling.
+language: python
+env: ${env_roots.rebuilt_envs}/env_ST      # torch 2.4.1+cu124
+interpreter: python
+launcher: conda_run
+adapter: adapters/_dummy_gpu.py
+gpu: true
+threads: 2
+stochastic: true
+default_seeds: [0]
+default_params:
+  shared_only: true
+  gpu_alloc_mib: 2048
+  hold_s: 10
+smoke_params: {hold_s: 3}
+variants:
+  default: {params: {}}
+expected_runtime: "~15 s, peak_gpu_mib = gpu_alloc_mib + CUDA context (~300-500 MiB)"
+provenance: runner test fixture

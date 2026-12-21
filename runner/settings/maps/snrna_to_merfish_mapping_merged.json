@@ -1,0 +1,157 @@
+{
+  "M-ex-Neurod2": [
+    "Excit-30"
+  ],
+  "M-ex-Vsx2": [
+    "Excit-35",
+    "Excit-36"
+  ],
+  "M-ex-Vsx2/Shox2": [
+    "Excit-37"
+  ],
+  "M-in-Tfap2b": [
+    "Inhib-20"
+  ],
+  "MV-ex-Syt2": [
+    "Excit-31"
+  ],
+  "MV-in-Chrna2": [
+    "Inhib-26"
+  ],
+  "MV-in-Esrrb": [
+    "Inhib-25"
+  ],
+  "MV-in-Gabra1": [
+    "Inhib-15"
+  ],
+  "MV-in-Gm26673": [
+    "Inhib-23"
+  ],
+  "MV-in-Sema5b": [
+    "Inhib-18"
+  ],
+  "VH-in-Chat": [
+    "Inhib-14"
+  ],
+  "DH-ex-Cpne4": [
+    "Excit-1",
+    "Excit-2"
+  ],
+  "DH-ex-Grp": [
+    "Excit-9"
+  ],
+  "DH-ex-Nmu/Tac2": [
+    "Excit-18",
+    "Excit-19"
+  ],
+  "DH-ex-Prkcg/Cck": [
+    "Excit-3"
+  ],
+  "DH-ex-Prkcg/Nts": [
+    "Excit-4"
+  ],
+  "DH-ex-Reln": [
+    "Excit- 9",
+    "Excit-8"
+  ],
+  "DH-ex-Reln/Nmur2": [
+    "Excit-10"
+  ],
+  "DH-ex-Reln/Npff": [
+    "Excit-11"
+  ],
+  "DH-ex-Sox5/Tac1": [
+    "Excit-16"
+  ],
+  "DM-ex-Zfhx3": [
+    "Excit-21",
+    "Excit-22"
+  ],
+  "DH-in-Cdh3": [
+    "Inhib-6",
+    "Inhib-7"
+  ],
+  "DH-in-Klhl14": [
+    "Inhib-8"
+  ],
+  "DH-in-Npy": [
+    "Inhib-12",
+    "Inhib-13"
+  ],
+  "DH-in-Pdyn": [
+    "Inhib-9"
+  ],
+  "DH-in-Pdyn/Gal": [
+    "Inhib-10",
+    "Inhib-11"
+  ],
+  "DH-in-Rorb": [
+    "Inhib-5"
+  ],
+  "DH-ex-Maf/Cck": [
+    "Excit-5"
+  ],
+  "DH-ex-Maf/Cpne4": [
+    "Excit-6"
+  ],
+  "DH-ex-Maf/Slc17a8": [
+    "Excit-7"
+  ],
+  "DH-ex-Rreb1": [
+    "Excit-12"
+  ],
+  "Schwann cell": [
+    "Schwann"
+  ],
+  "alpha motoneuron": [
+    "MN-alpha"
+  ],
+  "astrocyte-1": [
+    "Astrocytes-1"
+  ],
+  "astrocyte-2": [
+    "Astrocytes-2"
+  ],
+  "endothelial": [
+    "Endothelial"
+  ],
+  "ependymal": [
+    "Ependymal"
+  ],
+  "gamma motoneuron": [
+    "MN-gamma"
+  ],
+  "meninges-1": [
+    "Meninges-1"
+  ],
+  "meninges-2": [
+    "Meninges-2"
+  ],
+  "microglia": [
+    "Microglia"
+  ],
+  "oligodendrocyte precursor cell": [
+    "OPC"
+  ],
+  "oligodendrocyte progenitor-1": [
+    "Oligo Progen-1"
+  ],
+  "oligodendrocyte progenitor-2": [
+    "Oligo Progen-2"
+  ],
+  "oligodendrocyte-1": [
+    "Oligos-1"
+  ],
+  "oligodendrocyte-2": [
+    "Oligos-2"
+  ],
+  "pericyte": [
+    "Pericytes"
+  ],
+  "peripheral glia": [
+    "Peripheral glia/BC derivative"
+  ],
+  "visceral motoneuron": [
+    "PGC"
+  ]
+}

@@ -1,0 +1,115 @@
+# MERFISH within-platform settings (reference and query both MERFISH, 500-gene panel).
+# Built by runner/inputs/export_inputs.py; schema in runner/inputs/README.md.
+#
+# Settings: leave-one-mouse-out (the main MERFISH comparison; F4_C with the 17 other batch-0503 sections, as
+# in the published runs, is the same-mouse comparison), the independent batch 0415 as reference (same 10
+# queries), the reference-size series (`series:` at the bottom) and the simulated leave-types-out (the
+# leave-one-mouse-out F4 reference minus one type).
+family: merfish
+
+sources:
+  merfish:
+    dataset: merfish_0718
+    counts: X                               # integer counts (uint32) in this file
+    section_col: Section ID                 # e.g. 0503_F4_C = <imaging batch>_<mouse>_<axial level>
+    label_col: MERFISH cell type annotation # 60 types; the label every published MERFISH run used
+    spatial: obsm/spatial                   # == obs center_x/center_y (checked)
+    ref_obs: [Mouse ID, Axial level, Gender]
+    query_obs: [Mouse ID, Axial level]      # non-annotation metadata only (no clusters/regions/laminae)
+
+refs:
+  # 17 batch-0503 sections except the query (as in every published 0503_F4_C_output run, k = 17)
+  mer0503_excl_F4C:
+    source: merfish
+    select: {section_prefix: '0503_', exclude_sections: [0503_F4_C]}
+    description: 17 batch-0503 sections except 0503_F4_C (34,665 cells; includes F4_T and F4_S of the query mouse)
+  # leave-one-mouse-out: all batch-0503 sections of the other 4 mice (14-15 sections)
+  mer0503_excl_F3: {source: merfish, select: {section_prefix: '0503_', where_not: {Mouse ID: [F3]}}, description: 'batch 0503, mice F4 F5 M4 M5'}
+  mer0503_excl_F4: {source: merfish, select: {section_prefix: '0503_', where_not: {Mouse ID: [F4]}}, description: 'batch 0503, mice F3 F5 M4 M5'}
+  mer0503_excl_F5: {source: merfish, select: {section_prefix: '0503_', where_not: {Mouse ID: [F5]}}, description: 'batch 0503, mice F3 F4 M4 M5'}
+  mer0503_excl_M4: {source: merfish, select: {section_prefix: '0503_', where_not: {Mouse ID: [M4]}}, description: 'batch 0503, mice F3 F4 F5 M5'}
+  mer0503_excl_M5: {source: merfish, select: {section_prefix: '0503_', where_not: {Mouse ID: [M5]}}, description: 'batch 0503, mice F3 F4 F5 M4'}
+  # independent imaging batch 0415: 17 sections of mice F1, F2, M1-M3 (none of them in batch 0503)
+  mer0415_all: {source: merfish, select: {section_prefix: '0415_'}, description: 'batch 0415, 17 sections of mice F1 F2 M1 M2 M3'}
+  # simulated leave-types-out: mer0503_excl_F4 (32,760 cells) minus one type
+  mer0503_excl_F4_minus_microglia: {source: merfish, select: {section_prefix: '0503_', where_not: {Mouse ID: [F4]}}, drop_types: [microglia], description: 'batch 0503, mice F3 F5 M4 M5, without microglia (32,760 - 403 = 32,357 cells; R1-M4 leave-types-out)'}
+  mer0503_excl_F4_minus_oligo1: {source: merfish, select: {section_prefix: '0503_', where_not: {Mouse ID: [F4]}}, drop_types: [oligodendrocyte-1], description: 'batch 0503, mice F3 F5 M4 M5, without oligodendrocyte-1 (32,760 - 1,209 = 31,551 cells; R1-M4 leave-types-out)'}
+  mer0503_excl_F4_minus_gammaMN: {source: merfish, select: {section_prefix: '0503_', where_not: {Mouse ID: [F4]}}, drop_types: [gamma motoneuron], description: 'batch 0503, mice F3 F5 M4 M5, without gamma motoneuron (32,760 - 241 = 32,519 cells; R1-M4 leave-types-out)'}
+
+_queries:   # YAML anchors only (ignored by the exporter)
+  F3_C: &F3_C {source: merfish, select: {sections: [0503_F3_C]}}
+  F3_T: &F3_T {source: merfish, select: {sections: [0503_F3_T]}}
+  F4_C: &F4_C {source: merfish, select: {sections: [0503_F4_C]}}
+  F4_T: &F4_T {source: merfish, select: {sections: [0503_F4_T]}}
+  F5_C: &F5_C {source: merfish, select: {sections: [0503_F5_C]}}
+  F5_T: &F5_T {source: merfish, select: {sections: [0503_F5_T]}}
+  M4_C: &M4_C {source: merfish, select: {sections: [0503_M4_C]}}
+  M4_T: &M4_T {source: merfish, select: {sections: [0503_M4_T]}}
+  M5_C: &M5_C {source: merfish, select: {sections: [0503_M5_C]}}
+  M5_T: &M5_T {source: merfish, select: {sections: [0503_M5_T]}}
+
+settings:
+  merfish_F4C_k17:
+    description: MERFISH 17 batch-0503 sections -> 0503_F4_C (reported configuration; same-mouse comparison, D19)
+    ref: mer0503_excl_F4C
+    query: *F4_C
+    reported_outputs:
+      - Project/*/0503_F4_C_output/merged_pred_17.csv
+      - Project/BANKSY/0503_F4_C_output/0503_F4_C/0503_F4_C_BANKSY.csv
+      - Project/STdeconvolve/0503_F4_C_output/deconProp_0503_F4_C.csv
+      - {glob: Project/SpaGCN/0503_F4_C_output/ad_obs*.csv, pick: best}
+      - analysis/tables/preds_MERFISH.csv.gz
+
+  # ---- leave-one-mouse-out: 5 mice x cervical (C) / thoracic (T) query ----
+  merfish_lomo_F3_C: {ref: mer0503_excl_F3, query: *F3_C, description: 'MERFISH LOMO: batch-0503 sections of F4 F5 M4 M5 -> 0503_F3_C'}
+  merfish_lomo_F3_T: {ref: mer0503_excl_F3, query: *F3_T, description: 'MERFISH LOMO: batch-0503 sections of F4 F5 M4 M5 -> 0503_F3_T'}
+  merfish_lomo_F4_C: {ref: mer0503_excl_F4, query: *F4_C, description: 'MERFISH LOMO: batch-0503 sections of F3 F5 M4 M5 -> 0503_F4_C'}
+  merfish_lomo_F4_T: {ref: mer0503_excl_F4, query: *F4_T, description: 'MERFISH LOMO: batch-0503 sections of F3 F5 M4 M5 -> 0503_F4_T'}
+  merfish_lomo_F5_C: {ref: mer0503_excl_F5, query: *F5_C, description: 'MERFISH LOMO: batch-0503 sections of F3 F4 M4 M5 -> 0503_F5_C'}
+  merfish_lomo_F5_T: {ref: mer0503_excl_F5, query: *F5_T, description: 'MERFISH LOMO: batch-0503 sections of F3 F4 M4 M5 -> 0503_F5_T'}
+  merfish_lomo_M4_C: {ref: mer0503_excl_M4, query: *M4_C, description: 'MERFISH LOMO: batch-0503 sections of F3 F4 F5 M5 -> 0503_M4_C'}
+  merfish_lomo_M4_T: {ref: mer0503_excl_M4, query: *M4_T, description: 'MERFISH LOMO: batch-0503 sections of F3 F4 F5 M5 -> 0503_M4_T'}
+  merfish_lomo_M5_C: {ref: mer0503_excl_M5, query: *M5_C, description: 'MERFISH LOMO: batch-0503 sections of F3 F4 F5 M4 -> 0503_M5_C'}
+  merfish_lomo_M5_T: {ref: mer0503_excl_M5, query: *M5_T, description: 'MERFISH LOMO: batch-0503 sections of F3 F4 F5 M4 -> 0503_M5_T'}
+
+  # ---- independent batch: batch-0415 reference x the same 10 queries ----
+  merfish_b0415_F3_C: {ref: mer0415_all, query: *F3_C, description: 'MERFISH batch 0415 (17 sections, F1 F2 M1-M3) -> 0503_F3_C'}
+  merfish_b0415_F3_T: {ref: mer0415_all, query: *F3_T, description: 'MERFISH batch 0415 (17 sections, F1 F2 M1-M3) -> 0503_F3_T'}
+  merfish_b0415_F4_C: {ref: mer0415_all, query: *F4_C, description: 'MERFISH batch 0415 (17 sections, F1 F2 M1-M3) -> 0503_F4_C'}
+  merfish_b0415_F4_T: {ref: mer0415_all, query: *F4_T, description: 'MERFISH batch 0415 (17 sections, F1 F2 M1-M3) -> 0503_F4_T'}
+  merfish_b0415_F5_C: {ref: mer0415_all, query: *F5_C, description: 'MERFISH batch 0415 (17 sections, F1 F2 M1-M3) -> 0503_F5_C'}
+  merfish_b0415_F5_T: {ref: mer0415_all, query: *F5_T, description: 'MERFISH batch 0415 (17 sections, F1 F2 M1-M3) -> 0503_F5_T'}
+  merfish_b0415_M4_C: {ref: mer0415_all, query: *M4_C, description: 'MERFISH batch 0415 (17 sections, F1 F2 M1-M3) -> 0503_M4_C'}
+  merfish_b0415_M4_T: {ref: mer0415_all, query: *M4_T, description: 'MERFISH batch 0415 (17 sections, F1 F2 M1-M3) -> 0503_M4_T'}
+  merfish_b0415_M5_C: {ref: mer0415_all, query: *M5_C, description: 'MERFISH batch 0415 (17 sections, F1 F2 M1-M3) -> 0503_M5_C'}
+  merfish_b0415_M5_T: {ref: mer0415_all, query: *M5_T, description: 'MERFISH batch 0415 (17 sections, F1 F2 M1-M3) -> 0503_M5_T'}
+
+  # ---- simulated leave-types-out: query 0503_F4_C with the leave-one-mouse-out reference minus ONE type (one
+  # type at a time). The full-reference counterpart (within-cell paired control) is merfish_lomo_F4_C.
+  # eval.held_out_types is evaluation-side only (truth_manifest.json); the held-out type is also reference-absent
+  # by the usual rule (a truth type missing from the reference types).
+  merfish_lto_F4_C_microglia: {ref: mer0503_excl_F4_minus_microglia, query: *F4_C, eval: {held_out_types: [microglia], held_out_case: distinct lineage}, description: 'R1-M4 leave-types-out: LOMO-F4 reference without microglia -> 0503_F4_C (distinct lineage; 118 query cells)'}
+  merfish_lto_F4_C_oligo1: {ref: mer0503_excl_F4_minus_oligo1, query: *F4_C, eval: {held_out_types: [oligodendrocyte-1], held_out_case: close sibling}, description: 'R1-M4 leave-types-out: LOMO-F4 reference without oligodendrocyte-1 (oligodendrocyte-2 retained) -> 0503_F4_C (close sibling; 126 query cells)'}
+  merfish_lto_F4_C_gammaMN: {ref: mer0503_excl_F4_minus_gammaMN, query: *F4_C, eval: {held_out_types: [gamma motoneuron], held_out_case: rare subtype}, description: 'R1-M4 leave-types-out: LOMO-F4 reference without gamma motoneuron (alpha motoneuron retained) -> 0503_F4_C (rare subtype; 34 query cells)'}
+
+# ---- reference-size series (Fig. 3) ----
+# One section order for all methods, mouse by mouse (F5, M4, F3, M5, then the query mouse F4 last), each mouse
+# in axial order T, C, L, S (M5 and F4 have no L section; F4_C is the query). The block expands to one setting
+# per k: setting `merfish_series_k<k>`, reference `merfish_series_k<k>__ref` = the first k sections of
+# `sections` (select.k; cells kept in that section order), query 0503_F4_C. Sizes of the first series
+# (k = 1, 2, 4, 8, 12, 15, 16, 17): 1,927 / 4,874 / 7,326 / 16,864 / 26,866 / 32,760 / 34,408 / 34,665 cells;
+# k = 4, 8, 12 and 15 end on a whole mouse; k = 15 holds the cells of mer0503_excl_F4 (merfish_lomo_F4_C) and
+# k = 17 those of mer0503_excl_F4C (merfish_F4C_k17), each in the series order.
+series:
+  - setting: merfish_series_k{k}
+    ref:
+      source: merfish
+      select: {sections: [0503_F5_T, 0503_F5_C, 0503_F5_L, 0503_F5_S, 0503_M4_T, 0503_M4_C, 0503_M4_L, 0503_M4_S,
+                          0503_F3_T, 0503_F3_C, 0503_F3_L, 0503_F3_S, 0503_M5_T, 0503_M5_C, 0503_M5_S, 0503_F4_T, 0503_F4_S]}
+      description: 'D3 series reference: the first k sections of the D3 order (select.k)'
+    # Sizes 3, 5, 6, 7, 9, 10, 11, 13, 14 were added later so the series covers every k = 1..17 (Fig. 3a). The first
+    # series had sizes 1, 2, 4, 8, 12, 15, 16, 17; their inputs did not change, and the trend test of the analysis
+    # reads those 8 sizes only. Previous line: ks: [1, 2, 4, 8, 12, 15, 16, 17]
+    ks: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+    query: *F4_C
+    description: 'MERFISH series (D3): first {k} sections of the D3 order -> 0503_F4_C'

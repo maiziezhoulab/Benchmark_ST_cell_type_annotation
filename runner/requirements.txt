@@ -1,0 +1,11 @@
+# Runner env (orchestration only; methods run in their own envs).
+# Tested versions on MAIZIE-GPU, 2026-09-26 (conda-forge, python 3.11.16).
+# conda:  conda env create -p <prefix>/runner -f runner/env_runner.yml
+# pip:    python3.11 -m venv runner_venv && runner_venv/bin/pip install -r runner/requirements.txt
+psutil==7.2.2
+PyYAML==6.0.3
+numpy==2.2.6
+scipy==1.17.1
+pandas==2.3.3
+h5py==3.16.0
+anndata==0.12.19

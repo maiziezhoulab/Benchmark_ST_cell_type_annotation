@@ -1,0 +1,127 @@
+name: Tangram
+description: >-
+  Tangram map_cells_to_space (mode 'cells', density_prior 'uniform', 1000 epochs, lr 0.1) of the
+  log-normalised reference onto the log-normalised query, then project_cell_annotations, as in
+  the original benchmark scripts (HVG as there: seurat_v3 on the log-normalised reference; the
+  counts-based HVG is variant hvg_on_counts). pred.csv = argmax of tangram_ct_pred (rule of the
+  published runs); probs.csv = tangram_ct_pred (projected per-type scores); native.csv = score_max,
+  n_tied_max, all_zero, top_cell_label (label of the most probable reference cell per spot).
+language: python
+env: ${env_roots.producer_envs}/loki_env       # used read-only by path
+env_status: >-
+  Conda env loki_env (tangram_sc 1.0.4, torch 2.3.1 with CUDA 12.1, scanpy 1.10.3), used read-only; no
+  export of it is shipped in runner/envs/.
+interpreter: python
+launcher: conda_run
+env_vars: {}                            # NUMBA_CACHE_DIR: runner-managed (site numba_cache_dir); yf_py_helpers.py sets it only for direct runs
+adapter: adapters/tangram.py
+gpu: true
+threads: 16
+timeout_h: null
+# Kidney: the kidney_* default (mode 'cells', pooled 126,578-nucleus reference, CPU) took 285-493 GiB RAM
+# and 85-154 h per section in the revision runs (docs/methods/Tangram.md). The adapter's mem_guard
+# refuses to start when MemAvailable is too small; the options are a big-memory CPU node, variant
+# 'clusters' or a subsampled reference. Lymph (38,555 x 39,167) needs ~42 GB of a 48 GB GPU: one job per GPU.
+expected_runtime: >-
+  MERFISH ~95 s / 4 GB RSS / 6.6 GB GPU; lymph ~10 min / ~42 GB GPU (exclusive GPU); kidney default
+  (CPU, pooled reference) 85-154 h and 285-493 GiB per section in the revision runs. Details in
+  docs/methods/Tangram.md.
+stochastic: true                        # random init of the mapping matrix (np.random.normal)
+default_seeds: [0, 1, 2, 3, 4]
+default_params:
+  shared_only: false        # the original scripts normalise and select HVGs on the full reference / query
+  spatial_mode: real        # real / none / permuted coordinates; mode 'cells' never reads coordinates
+  query_norm_passes: 1      # 1 = normalise the query once; k > 1 repeats what the MERFISH series script did at
+                            # reference size k (it normalised the same query again on every pass); for checks only
+  hvg_n_top: 3000           # sc.pp.highly_variable_genes(ref, n_top_genes=3000, flavor='seurat_v3')
+  hvg_flavor: seurat_v3
+  hvg_layer: null           # seurat_v3 on the log-normalised reference X, as in the original scripts; counts = hvg_on_counts
+  make_float32: false
+  mode: cells
+  density_prior: uniform
+  num_epochs: 1000          # tangram default (not set in the original scripts)
+  learning_rate: 0.1        # tangram default (not set in the original scripts)
+  map_kwargs:               # tangram 1.0.4 defaults, pinned (not set in the original scripts)
+    scale: true
+    lambda_d: 0
+    lambda_g1: 1
+    lambda_g2: 0
+    lambda_r: 0
+    lambda_count: 1
+    lambda_f_reg: 1
+  device: cuda              # GPU for the rerun; the original MERFISH and kidney scripts used 'cpu'
+  mem_guard: true           # refuse to start mode 'cells' if n_ref x n_query x 28 B > 90% of free memory
+  mem_guard_bytes_per_element: 28
+  setting_overrides:
+    "merfish_*": {hvg_n_top: null}                        # tangram_pain.py: no HVG step, genes=None
+    "kidney_*": {make_float32: true, device: cpu}         # kidney_Tangram.py L110-124; mapping matrix
+                                                          # 126,578 x ~105k does not fit a 48 GB GPU
+    # snrna* (tangram_scNucleus.ipynb), lymph_* (tangram_humanLymph.py), dev_* (development_Tangram.py),
+    # regen_* (regeneration_Tangram.py): HVG 3000 seurat_v3, device cuda = the defaults above
+smoke_params: {}
+variants:
+  default: {params: {}}
+  hvg_on_lognorm:
+    description: >-
+      Same parameters as default: the original scripts' seurat_v3 HVG call on the log-normalised reference X.
+      Kept because existing run folders use the name; do not put it in a job list next to default (duplicate
+      run dirs). Not used.
+    params: {hvg_layer: null}
+  hvg_on_counts:
+    description: >-
+      Sensitivity row, not in the paper's figures: seurat_v3 HVG computed on the raw counts (layer 'counts'),
+      the input seurat_v3 is defined for; the original scripts run it on the log-normalised reference. MERFISH
+      has no HVG step (identical to default).
+    params: {hvg_layer: counts}
+  clusters:
+    description: >-
+      Tangram's documented mode for large references (maps the per-type mean profiles); an option for the
+      kidney if mode 'cells' is too expensive. Not used.
+    params: {mode: clusters, setting_overrides: {"merfish_*": {hvg_n_top: null}, "kidney_*": {make_float32: true, device: cuda}}}
+provenance: >-
+  Original scripts in Tangram/: tangram_scNucleus.ipynb, kidney_Tangram.py, tangram_humanLymph.py,
+  development_Tangram.py, the MERFISH series script tangram_pain.py and regeneration_Tangram.py
+  (MouseSpinal_Tangram.py is a later version of tangram_pain.py). Changes: standard raw-count inputs
+  normalised once (the lymph, development and regeneration scripts normalise data that are already
+  log-normalised), the MERFISH query normalised once, pooled kidney reference, seeds, GPU for MERFISH. HVG as in the original scripts (seurat_v3 on the
+  log-normalised reference; counts-based = variant hvg_on_counts). Details in docs/methods/Tangram.md.
+
+# expected peak RAM for the job-list scheduler (runner --max-mem-gb); measured values in docs/methods/Tangram.md
+resources:
+  mem_gb: 10                    # measured peaks 1.5-3.9 GB (merfish, dev, regen); lymph full run not yet measured
+  timeout_h: 6                  # GPU settings take minutes
+  gpu_mem_gb: 10                # mode 'cells' needs ~n_ref x n_query x 28 B on the GPU (MERFISH ~6 GiB, snrna ~9 GiB)
+  setting_overrides:
+    "lymph_*": {mem_gb: 32, gpu_mem_gb: 44}   # ~42 GB of a 48 GB GPU (observed peak): never shares a GPU; RAM estimate
+    # Per lymph setting: the free GPU memory the adapter's mem_guard requires,
+    # n_ref x n_query x 28 B / 0.9, rounded up (the rule that gives 44 for lymph_s6_s19: 38,555 x 39,167 -> 43.8 GiB).
+    # lymph_s6_s19 keeps 44. The _nounk reference has 33,394 cells (lymph_s36_nounk 35,783).
+    "lymph_s6_s19_nounk": {gpu_mem_gb: 38}     # 33,394 x 39,167 -> 37.9 GiB
+    "lymph_s6v7_s19_nounk": {gpu_mem_gb: 38}   # same ref/query as lymph_s6_s19_nounk (+ val.h5ad, not read by Tangram)
+    "lymph_s6_s36_nounk": {gpu_mem_gb: 40}     # 33,394 x 40,692 -> 39.4 GiB
+    "lymph_s36_s19_nounk": {gpu_mem_gb: 41}    # 35,783 x 39,167 -> 40.6 GiB
+    "lymph_s6_s7_nounk": {gpu_mem_gb: 27}      # 33,394 x 27,542 -> 26.6 GiB
+    # NOT runnable in mode 'cells' on a 48 GB GPU (A6000): lymph_s2_s19_nounk (47,833 x 39,167 -> 54.3 GiB),
+    # lymph_s6_s11_nounk (33,394 x 67,206 -> 65.0 GiB), lymph_s6_s26_nounk (33,394 x 82,583 -> 79.9 GiB): the
+    # mem_guard refuses them. No CPU override here: a CPU epoch would take ~30-700 s (measured on the kidney: 14.2 s
+    # per epoch at 1.31e9 elements and ~128 training genes, scaled by the elements, and up to x 3,000/128 for the
+    # ~3,000 lymph training genes), i.e. ~8-195 h per 1,000-epoch run. They need a GPU with >= 80 GB; seed 0 only.
+    # (No gpu_mem_gb above 48 for them: a job list would wait forever for such a GPU; with lymph_* = 44 the job
+    # is admitted and the adapter's mem_guard stops it at once. Keep them out of job lists for 48 GB GPUs.)
+    "kidney_*": {mem_gb: 380, timeout_h: 100} # default mode 'cells' on CPU: 126,578 x 103,460 x ~28 B = ~342 GiB (mem_guard estimate)
+                                              # for Hour4L; 30-60 h per section (extrapolated); also applied to variant 'clusters'
+                                              # (resources ignore the variant: run kidney 'clusters' as single jobs with --max-mem-gb 0)
+    # per section: the free RAM the adapter's mem_guard requires (estimate 126,578 x n_query x 28 B, / 0.9), rounded up to 10,
+    # so a job the scheduler admits is never refused by its own guard (the RAM need grows with the query)
+    "kidney_ShamR": {mem_gb: 320}
+    "kidney_Hour12L": {mem_gb: 390}
+    "kidney_Day2R": {mem_gb: 410}
+    "kidney_Hour12R": {mem_gb: 410}
+    "kidney_ShamL": {mem_gb: 410}
+    "kidney_Hour4R": {mem_gb: 420}
+    "kidney_Day2L": {mem_gb: 430}
+    "kidney_Day14R": {mem_gb: 430}
+    "kidney_Week6R": {mem_gb: 460}
+    "kidney_Day14L": {mem_gb: 490}
+    "kidney_Week6L": {mem_gb: 550}
+    "lymph_s4_s19": {mem_gb: 45}   # reference of 77,868 cells (2.02x section 6, 2.33x section 6 without 'unknown')

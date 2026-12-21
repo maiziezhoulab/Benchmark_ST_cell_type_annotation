@@ -1,0 +1,151 @@
+name: Nicheformer
+description: >-
+  Nicheformer (theislab; pretrained checkpoint nicheformer.ckpt) in the two lymph-node modes of the paper:
+  head_tuning (frozen backbone, linear head) and partial_finetune (the top two encoder layers 10-11 + head
+  train, the same depth rule as for scGPT and scCello; the published runs' layers 9-11 + head = variant
+  partial_finetune_layers9_11). One learning rate 1e-4 for all trainable parameters, the package default (the
+  published runs' backbone lr 1e-5 = variant partial_finetune_lr1e5). Tokenisation with the dissociated
+  technology mean (the original scripts use the Xenium mean, which is NaN for most genes); validation and early
+  stopping on a 10% split of the reference. pred.csv = argmax of the class logits; probs.csv = softmax(logits);
+  native.csv = pred_label, prob_max/second, n_tied_max, best_epoch.
+language: python
+env: ${env_roots.producer_envs}/nicheformer_env    # environment of the published runs (python 3.9, torch 2.8.0+cu128, lightning 2.6.0, editable nicheformer)
+env_status: >-
+  Same environment as the published runs: python 3.9, torch 2.8.0+cu128, pytorch-lightning 2.6.0 and the
+  nicheformer package (theislab/nicheformer) installed in editable mode. No export file is included in
+  runner/envs.
+interpreter: python
+launcher: conda_run
+env_vars: {HDF5_USE_FILE_LOCKING: "FALSE"}   # NUMBA_CACHE_DIR: runner-managed
+adapter: adapters/nicheformer.py
+gpu: true
+threads: 16
+timeout_h: null
+resources:
+  mem_gb: 14                                # measured peak RSS: 12.7 GB (partial_finetune / uncached head), 7.6 GB (cached head)
+  gpu_mem_gb: 24                            # measured 23.3 GB (both modes)
+  smoke_mem_gb: 10                          # smoke peaks 4.8-8.9 GB
+  expected_hours: {head_tuning: 0.8, partial_finetune: 7.5, partial_finetune_lr1e5: 7.5, partial_finetune_layers9_11: 7.5,
+                   head_tuning_valblock: 0.9, partial_finetune_valblock: 11.5}
+                   # 1 x A6000, full lymph run (head: cached, 100 epochs; partial: ~25-30 epochs x 14-17 min; measured
+                   # partial_finetune_lr1e5 on lymph_s6_s19_nounk: 7.35 h, 31 epochs); valblock: + the 25,998-cell block
+                   # (~12 min validation per epoch; 2-44 h range)
+  setting_overrides:
+    "lymph_s4_s19": {mem_gb: 40}   # reference section 4: 77,868 cells (x2.02 the section-6 reference, x2.33 s6_nounk)
+expected_runtime: >-
+  One A6000 GPU, full lymph-node run: head_tuning about 0.8 h (cached representation, 100 epochs);
+  partial_finetune about 7.5 h (25-30 epochs of 14-17 min before early stopping); the *_valblock variants
+  0.9 h and 11.5 h (2-44 h range). Peak RAM 12.7 GB, GPU memory 23.3 GB. Details in docs/methods/Nicheformer.md.
+stochastic: true
+default_seeds: [0, 1, 2, 3, 4]
+default_params:
+  shared_only: true
+  spatial_mode: real                        # spatial ablation switch; coordinates are not used (without_context=True, no niche tokens)
+  mode: null                                # set by the variant; the implicit 'default' variant stops with an error
+  nicheformer_repo: ${repos.nicheformer}    # the theislab/nicheformer repository (src/ is put first on sys.path); read-only
+  checkpoint: ${repos.nicheformer}/data/nicheformer.ckpt
+  checkpoint_md5: 27f958d54c9cc02ff29822bfb6648ac4
+  model_genes_h5ad: ${repos.nicheformer}/data/model_means/model.h5ad      # the model's 20,310-gene order
+  model_genes_md5: d61c6ddaa616aa33e96cd4f437714da3
+  gene_map: ${runner_root}/data/Nicheformer/gene_map_symbol_to_ensembl.tsv   # the published runs' mygene symbol map, rebuilt offline (data/Nicheformer/README.md)
+  gene_map_md5: 4f36142051b3249538dfd73ae2c450e9
+  # ---- tokenisation (as Nicheformer/human_lymph_tokenization.ipynb + NicheformerDataset) ----
+  technology_mean_dir: ${repos.nicheformer}/data/model_means
+  technology_mean: dissociated              # normalises every gene as in pretraining (the Xenium mean has no value for 92% of the
+                                            # model's genes). Sensitivity: xenium (+ technology_mean_nan zero/keep; keep = the published tokens)
+  technology_mean_md5: {xenium: a5c3083f9fb40b0df644ff4bedc60d79, dissociated: 2b45dc954f2d7a30132f3d5537430dd2,
+                        merfish: 20322ce2ca1e373da4f4c7dd0fe3f78f, cosmx: a349c6f75c5b61ac1876551d28076f63,
+                        iss: 1e800445b05c8e9417a95eac715ed299}
+  technology_mean_nan: zero                 # np.nan_to_num, as the Nicheformer tokenisation notebooks do; 'keep' reproduces the published NaN tokens (validation only)
+  technology_mean_round: false              # false = as the published training (raw mean into NicheformerDataset); true = the package's
+                                            # tokenisation notebooks (round half up, 0 -> 1)
+  assay_token: 9                            # as in the published runs (Xenium); kept with the dissociated mean
+  modality_token: 4                         # spatial
+  specie_token: 5                           # human
+  max_seq_len: 1500
+  aux_tokens: 30
+  chunk_size: 1000
+  # ---- model / training (Nicheformer/head_tuning.py, Nicheformer/Lymph_Partial_fineTune_embedding.py) ----
+  extract_layers: [11]
+  function_layers: mean
+  pool: mean
+  organ: brain                              # logging tag only (as in the original scripts)
+  batch_size: 32
+  num_workers: 2
+  precision: 32
+  gradient_clip_val: 1.0
+  accumulate_grad_batches: 10
+  warmup: 10                                # optimizer steps (CosineWarmupScheduler, interval 'step')
+  scheduler_max_epochs: 100                 # the original max_epochs, which sets the cosine period (in optimizer steps)
+  lr: 1.0e-4                                # head tuning (NicheformerFineTune.configure_optimizers, AdamW wd 1e-3)
+  head_lr: 1.0e-4                           # partial FT: head group
+  backbone_lr: 1.0e-4                       # partial FT: unfrozen backbone group. The package default is ONE lr 1e-4 for all
+                                            # trainable parameters (_config_fine_tune.py L7 with freeze False;
+                                            # NicheformerFineTune.configure_optimizers L391-405). Two AdamW groups with equal lr / wd
+                                            # = one group. The original 1e-5 backbone lr = variant partial_finetune_lr1e5
+  weight_decay: 0.001
+  freeze_layers: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]   # partial FT: the top two of 12 layers + head train (the same rule as
+                                            # scGPT and scCello); the original [0..8] = variant partial_finetune_layers9_11
+  float32_matmul_precision: null            # null = torch default (as in the original scripts)
+  head_feature_cache: false                 # head_tuning only: compute the frozen representation once (exact; see
+                                            # cached_representations in adapters/nicheformer.py); false = the original loop
+                                            # (recomputes it every step, ~29 h / 100 epochs)
+  # ---- validation on the reference + early stopping ----
+  val_fraction: 0.1                         # stratified split of the reference; the original runs validated on section 7,
+                                            # which is not part of the standard inputs
+  validation_source: reference_split       # reference_split = the split above (primary); input_block = train on all of ref.h5ad,
+                                            # validate on the input's labelled validation block val.h5ad (the *_valblock variants,
+                                            # a sensitivity row close to the original design, e.g. setting lymph_s6v7_s19_nounk:
+                                            # validate on section 7)
+  max_epochs: 100                           # cap = the epoch count of the published runs
+  early_stopping_patience: 3                # Lightning EarlyStopping defaults (patience 3, min_delta 0); null = no early stopping
+  early_stopping_min_delta: 0.0             # (set per variant)
+smoke_params: {max_epochs: 2}
+variants:
+  head_tuning:
+    description: >-
+      main row: frozen backbone, linear head only. The frozen representation is computed once and cached (exact,
+      because the frozen backbone is deterministic in eval mode). 100 epochs as in the original scripts, no early
+      stopping; the epoch with the lowest validation loss on the reference split predicts the query
+    params: {mode: head_tuning, head_feature_cache: true, early_stopping_patience: null}
+  partial_finetune:
+    description: >-
+      main row: embeddings + layers 0-9 frozen; the top two layers 10-11 and the head train with the package's
+      single learning rate 1e-4, the same depth rule as for scGPT and scCello. Training stops where the
+      reference-split validation loss plateaus, with Lightning's EarlyStopping defaults (patience 3, min_delta 0);
+      cap = the 100 epochs of the original scripts
+    params: {mode: partial_finetune, early_stopping_patience: 3, early_stopping_min_delta: 0.0}
+  head_tuning_valblock:
+    description: >-
+      head_tuning trained on all reference cells and validated on the input's labelled validation block val.h5ad
+      (setting lymph_s6v7_s19_nounk: section 7, the validation design of the original scripts); 100 epochs, the
+      lowest validation loss selects the epoch. Not used
+    params: {mode: head_tuning, head_feature_cache: true, early_stopping_patience: null, validation_source: input_block}
+  partial_finetune_valblock:
+    description: >-
+      sensitivity row, not in the paper's figures: partial_finetune (top two layers + head, lr 1e-4) trained on all
+      reference cells, early stopping (Lightning defaults) and epoch selection on the labelled validation block
+      val.h5ad (setting lymph_s6v7_s19_nounk: section 7, the validation design of the original scripts)
+    params: {mode: partial_finetune, early_stopping_patience: 3, early_stopping_min_delta: 0.0, validation_source: input_block}
+  partial_finetune_lr1e5:
+    description: >-
+      sensitivity row, not in the paper's figures: the learning rates of the original partial fine-tuning script
+      (Lymph_Partial_fineTune_embedding.py), backbone group 1e-5 and head 1e-4, at the default depth (top two
+      layers 10-11 + head). Otherwise as partial_finetune
+    params: {mode: partial_finetune, backbone_lr: 1.0e-5, early_stopping_patience: 3, early_stopping_min_delta: 0.0}
+  partial_finetune_layers9_11:
+    description: >-
+      the full partial fine-tuning configuration of the original script (Lymph_Partial_fineTune_embedding.py):
+      embeddings + layers 0-8 frozen; layers 9-11 (backbone lr 1e-5) and head (lr 1e-4) train. Differs from
+      partial_finetune_lr1e5 in the depth only. Not used
+    params: {mode: partial_finetune, freeze_layers: [0, 1, 2, 3, 4, 5, 6, 7, 8], backbone_lr: 1.0e-5,
+             early_stopping_patience: 3, early_stopping_min_delta: 0.0}
+provenance: >-
+  Follows the original scripts Nicheformer/head_tuning.py (head tuning) and
+  Nicheformer/Lymph_Partial_fineTune_embedding.py (partial fine-tuning); tokenisation as in the original
+  lymph-node tokenisation notebook Nicheformer/human_lymph_tokenization.ipynb. Changes: raw counts in; the dissociated technology mean with NaN set to 0
+  (the Xenium mean that the original scripts use is NaN for 18,575 of 20,310 genes, and they pass it on
+  without nan_to_num, so every such gene becomes a token); partial fine-tuning trains the top two layers + head with the package's single lr 1e-4 (the
+  published configuration is a sensitivity variant); a validation split of the reference with early stopping
+  and best-validation weights; verified checkpoint weights, asserted freezing, seeds from --seed. Details in
+  docs/methods/Nicheformer.md.

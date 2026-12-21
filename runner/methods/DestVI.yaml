@@ -1,0 +1,95 @@
+name: DestVI
+description: >-
+  scvi-tools CondSCVI (reference, weight_obs=False) + DestVI.from_rna_model (query, 2500 epochs), as in
+  the original scripts in DestVI/. pred.csv = idxmax of get_proportions() (the rule used for the published
+  labels; kidney: idxmax over the 26 original snRNA labels, then recoded to the 20 types as in
+  Analysis/Figure6C.ipynb); probs.csv = the proportions (kidney: summed into the 20 types); native.csv =
+  score_max, n_tied_max, all_zero (+ kidney: pred_source_label, pred_summed_argmax, source_prop::<26 labels>).
+language: python
+env: ${env_roots.rebuilt_envs}/DestVI          # rebuild of the environment of the published runs (scvi-tools 1.1.6.post2, torch 2.8.0)
+env_export: runner/envs/DestVI.{yml,explicit.txt,pip.txt}   # export of this rebuild; scANVI uses the same environment
+env_status: >-
+  Rebuilt from the export of the environment used for the published DestVI and scANVI runs, with the same
+  versions: python 3.9, scvi-tools 1.1.6.post2, torch 2.8.0 (CUDA 12.8), scanpy 1.10.3.
+interpreter: python
+launcher: conda_run
+env_vars: {}                             # NUMBA_CACHE_DIR: runner-managed (site numba_cache_dir); yf_py_helpers.py sets it only for direct runs
+adapter: adapters/destvi.py
+gpu: true
+threads: 16
+timeout_h: null
+expected_runtime: >-
+  One GPU. Full runs: merfish 15-25 min alone (35-50 min with 3-4 jobs per GPU), snrna about 30 min,
+  kidney about 6 h per section (6.2 h for Hour4L under heavy CPU load), lymph about 1.8 h, development
+  about 5 min, regeneration about 25 min. Under 2 GB RAM and 0.5 GB GPU memory on MERFISH and kidney.
+  Smoke tests 2-7 min. Details in docs/methods/DestVI.md.
+stochastic: true
+default_seeds: [0, 1, 2, 3, 4]
+default_params:
+  shared_only: true                     # DestVI/kidney_DestVI.py and DestVI_scNucleus.py intersect the genes
+  spatial_mode: real                    # spatial ablation switch; DestVI as run here never reads coordinates
+  float32_matmul_precision: high        # torch.set_float32_matmul_precision("high") in every original script
+  drop_zero_count_ref_cells: true       # 29 pooled-kidney nuclei have no count on the shared genes -> NaN
+  train_on_source_labels: true          # use source_label_key (+ label_recode after argmax) where a setting sets it
+  source_label_key: null                # null = train on ref.obs['cell_type']
+  label_recode: {}
+  condscvi_model_kwargs: {n_hidden: 128, n_latent: 5, n_layers: 2, dropout_rate: 0.05}   # scvi 1.1.6 defaults, written out so a newer scvi cannot change them
+  condscvi_train_kwargs: {max_epochs: 300, lr: 0.001, batch_size: 128}                     # sc_model.train() defaults, pinned
+  destvi_model_kwargs: {vamp_prior_p: 15, l1_reg: 0.0}                                     # from_rna_model defaults, pinned
+  destvi_train_kwargs: {max_epochs: 2500, lr: 0.003, batch_size: 128, n_epochs_kl_warmup: 200}  # 2500 as in the original scripts; rest defaults
+  setting_overrides:
+    "kidney_*":
+      condscvi_train_kwargs: {max_epochs: 300, lr: 0.0001, batch_size: 128}   # DestVI/kidney_DestVI.py L153; the only setting with a
+                                        # non-default lr (the other original scripts call sc_model.train() with the defaults);
+                                        # kept for the main run; lr 1e-3 = variant condscvi_default_lr
+      source_label_key: name            # DestVI/kidney_DestVI.py L149 labels_key="name" (26 original snRNA labels)
+      label_recode:                     # the `mapping` in Analysis/Figure6C.ipynb (the same map the input export uses)
+        MTAL: TAL
+        CTAL1: TAL
+        CTAL2: TAL
+        CNT: CNT
+        DCT-CNT: CNT
+        EC1: EC
+        EC2: EC
+        PC1: PC
+        PC2: PC
+        NewPT1: Inj_PT
+        NewPT2: FR_PT
+        "Mø": Immune
+        Tcell: Immune
+smoke_params: {}
+variants:
+  default: {params: {}}
+  labels20:
+    description: >-
+      Kidney only: CondSCVI trained on the 20 recoded reference types (cell_type) instead of the 26 original
+      snRNA labels used by the original kidney script. Not used.
+    params: {train_on_source_labels: false}
+  condscvi_default_lr:
+    description: >-
+      Kidney sensitivity row, not in the paper's figures: CondSCVI trained with the scvi-tools default lr 1e-3
+      instead of the lr 1e-4 of the original kidney script. Other settings already use the default, so this
+      variant changes only kidney_* runs.
+    params:
+      setting_overrides:
+        "kidney_*": {condscvi_train_kwargs: {max_epochs: 300, lr: 0.001, batch_size: 128}}
+provenance: >-
+  Follows the original scripts in DestVI/ (DestVI_Mouse.py, DestVI_scNucleus.py, kidney_DestVI.py,
+  DestVI_HumanLymph.py, DestVI_Regeneration.py, DestVI_Development.ipynb); kidney labels recoded as in
+  Analysis/Figure6C.ipynb. Changes: raw counts from the standard inputs (the lymph-node and development
+  scripts pass the log-normalised X as counts), the pooled kidney reference restricted to the shared genes, reference
+  cells without counts dropped, the seed taken from --seed (the original regeneration script is unseeded),
+  and CondSCVI always trained before DestVI.from_rna_model (DestVI_HumanLymph.py calls from_rna_model on an
+  untrained CondSCVI). Details in docs/methods/DestVI.md.
+
+# expected peak RAM for the job-list scheduler (run.py --max-mem-gb); measured values in docs/methods/DestVI.md
+resources:
+  mem_gb: 4                     # measured peaks: merfish 1.8 GB, kidney_Hour4L full (pooled reference) 1.9 GB
+  timeout_h: 24
+  gpu_mem_gb: 2                 # measured peaks 0.45-0.5 GiB incl. the CUDA context
+                                # (merfish, kidney_Hour4L); lets --jobs-per-gpu > 1 count it next to Tangram/c2l
+  setting_overrides:
+    "kidney_*": {mem_gb: 8, timeout_h: 48}    # kidney_Hour4L measured 6.2 h on a loaded machine; the published runs took 8-20 h per section
+    "lymph_*": {mem_gb: 16}                   # estimate: 28,943 shared genes, 38,555 + 39,167 cells
+    "regen_*": {mem_gb: 16}                   # estimate: 27,184 shared genes
+    "lymph_s4_s19": {gpu_mem_gb: 5}   # reference section 4: 77,868 cells (x2.02 the section-6 reference, x2.33 s6_nounk)

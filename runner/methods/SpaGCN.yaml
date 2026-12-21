@@ -1,0 +1,170 @@
+name: SpaGCN
+description: >-
+  SpaGCN 1.2.7 (reference-free spatial clustering of the query section). pred.csv = the refined SpaGCN cluster
+  IDs "cluster_<k>" (refined_pred, the label scored in the published evaluation). These are not reference cell
+  types; clusters are matched to types in the evaluation. probs.csv = SpaGCN's soft assignment q (before
+  refinement); native.csv = pred (unrefined), refined_pred, q_max.
+language: python
+env: ${env_roots.rebuilt_envs}/env_ST        # rebuild of the published runs' env 'env_ST' (python 3.8.18, SpaGCN 1.2.7, torch 2.4.1,
+                                       # scanpy 1.9.8, scikit-learn 1.3.2, louvain 0.8.2, numba 0.58.1; igraph 0.11.6 instead of 0.11.8)
+env_export: runner/envs/env_ST.{yml,explicit.txt,pip.txt} (export of this rebuilt environment)
+env_status: >-
+  Rebuilt from the export of the published runs' environment env_ST: python 3.8.18, SpaGCN 1.2.7, torch 2.4.1,
+  scanpy 1.9.8, scikit-learn 1.3.2, louvain 0.8.2, numba 0.58.1. The only difference is igraph 0.11.6
+  instead of 0.11.8.
+interpreter: python
+launcher: conda_run
+env_vars: {}                           # NUMBA_CACHE_DIR: runner-managed
+label_space: reference_free
+adapter: adapters/spagcn.py
+gpu: false                             # SpaGCN 1.2.7 never moves its model to a GPU (SpaGCN.py, models.py: CPU tensors)
+threads: 16                            # fixed: SpaGCN's partition changes with the thread count
+timeout_h: null
+expected_runtime: >-
+  CPU, 16 threads, on a shared server: smoke test 10-23 s; dev 13 s; merfish 43 s (default) / 2-4 min (oracle);
+  regen 1.5-2.5 min; lymph 47 min / 29.4 GiB (oracle); kidney_Hour4L ~4.5 h (default) / ~8-9 h (oracle), 200 GiB.
+  Results depend on the thread count: keep threads at 16.
+stochastic: true                       # PCA (randomized), Louvain init and the DEC training use the seeded RNGs
+default_seeds: [2024, 1, 2, 3, 4]      # benchmark rows: the first 5 of the original scripts' 10-seed list, as BANKSY;
+                                       # the spatial-ablation jobs pass all 10 seeds [2024, 1, 2, 3, 4, 10, 11, 12, 13, 14]
+default_params:
+  shared_only: false                   # reference-free: all query genes; the reference is not loaded
+  spatial_mode: real                   # spatial ablation: none = identity adjacency + no refinement; permuted = runner permutation
+  graph: spatial                       # spatial | expression (expression graph: only via the expression_graph variants)
+  expression_variant: false            # set only by the expression_graph variants; graph: expression is refused without it
+  required_threads: 16                 # the adapter refuses any other --threads: SpaGCN's partition changes with it
+  p: 0.5                               # share of expression from the neighbourhood (every original script)
+  search_l: {start: 0.01, end: 1000, tol: 0.01, max_run: 100}
+  # cluster number, a property of the VARIANT. The original scripts ran search_res towards the TRUE number of query
+  # types. cluster_rule resolution (default, expression_graph): a fixed Louvain resolution, truth-free (SpaGCN.train's
+  # default 0.4; the stability-selected resolution is in variants kgrid / kstab); n_clusters is refused. cluster_rule
+  # search_res (oracle, fixedK, fixedK_expression_graph): search_res towards the K the job passes (--param n_clusters=<K>).
+  cluster_rule: resolution
+  k_source: null
+  n_clusters: null
+  resolution: 0.4
+  search_res_kwargs: {start: 0.7, step: 0.1, tol: 5.0e-3, lr: 0.05, max_epochs: 20}
+  train_kwargs: {init_spa: true, init: louvain, tol: 5.0e-3, lr: 0.05, max_epochs: 200}
+  refine: true                         # spg.refine(..., shape="square"): the published label is refined_pred
+  refine_shape: square
+  reseed_before_train: false           # lymph node, regeneration and kidney scripts: no re-seed after search_res
+  prefilter_min_cells: 1
+  target_sum: 10000
+  l_none: 1.0                          # spatial_mode none: any l gives the identity kernel
+  expression_graph: {n_hvg: 2000, n_pcs: 30}
+  setting_overrides:
+    "merfish_*": {reseed_before_train: true}   # SpaGCN_Mouse.py L106-L108 re-seeds before clf.train
+    "snrna*": {reseed_before_train: true}      # the same MERFISH query sections (one run serves both MERFISH columns)
+smoke_params: {}
+variants:
+  default:
+    description: truth-free, fixed Louvain resolution 0.4; takes no K. Not used
+    params: {}
+  oracle:
+    description: >-
+      configuration of the published runs: search_res towards the true number of query types, passed by the job
+      (--param n_clusters=<K>). A labelled upper bound, not in the paper's figures
+    params: {cluster_rule: search_res, k_source: "truth (oracle)"}
+  fixedK:
+    description: >-
+      spatial-information analysis at a fixed cluster number, not in the paper's figures: search_res towards the
+      K of the same seed's run with real coordinates (its n_clusters_pred), passed by the job; with spatial_mode
+      none/permuted -> fixedK+spatial_none/_permuted
+    params: {cluster_rule: search_res, k_source: "real condition's K (R1-M1 primary)"}
+  expression_graph:
+    description: >-
+      the SpaGCN kernel on Euclidean distances in an exact 30-PC space of the query's own expression (1e4, log1p,
+      top-2,000-variance genes, z-score, clip +-10; svd_solver full), l by spg.search_l; refinement on the same
+      distances; fixed resolution 0.4. Not used
+    params: {graph: expression, expression_variant: true}
+  fixedK_expression_graph:
+    description: fixedK on the expression graph (spatial-information analysis, not in the paper's figures)
+    params: {graph: expression, expression_variant: true, cluster_rule: search_res, k_source: "real condition's K (R1-M1 primary)"}
+  # ---- truth-free resolution chosen by stability across seeds (details in docs/methods/SpaGCN.md). Rule: on a grid
+  # 0.2-2.0, the lowest resolution within 0.02 of the highest mean pairwise ARI over seeds 2024, 1, 2
+  # (runner/tools/select_resolution.py). The resolution is SpaGCN's Louvain-INITIALISATION resolution (models.py fit:
+  # SpaGCN has no Leiden step); the final cluster count after DEC training can differ. The keys resolution_grid,
+  # grid_trial, grid_refine and pred_resolution are set ONLY here, so the params.json of the variants above is unchanged.
+  # Spatial ablation: --param spatial_mode=none|permuted (run dirs kgrid+spatial_none, ...).
+  kgrid:
+    description: >-
+      main row, truth-free cluster number; selection run for seeds 2024, 1, 2 (each query and condition): adj, l
+      and the normalised data once, then for each of the 19 resolutions 0.2-2.0 seed_all(seed) -> clf.train
+      (train_kwargs, 200 epochs) -> predict -> refine, so each point equals a separate run; native.csv grid_res<r>
+      (refined, like the published label) and gridraw_res<r>. pred.csv holds the first grid point; outside the
+      kidney the row of these seeds is their grid_res<r*> column. Kidney: 7 resolutions 0.2-2.0 step 0.3 on the
+      search_res trial recipe (search_res_kwargs: 20 epochs, lr 0.05, no refine), then one full run at r*
+      (kstab) for every seed. r* = runner/tools/select_resolution.py
+    params:
+      cluster_rule: grid
+      resolution: null
+      resolution_grid: [0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2.0]
+      grid_trial: full
+      grid_refine: true                  # refine at every point, as a separate normal run; false = "refine only at r*"
+                                         # (selection on unrefined labels, cheaper): NOT used (default off)
+      pred_resolution: null
+      k_source: "truth-free stability grid (A2 selection run)"
+    setting_overrides:
+      "kidney_*": {resolution_grid: [0.2, 0.5, 0.8, 1.1, 1.4, 1.7, 2.0], grid_trial: short, grid_refine: false}
+  kgrid_expression_graph:
+    description: kgrid on the expression graph (cluster number chosen again by the same rule); spatial-information analysis, not in the paper's figures
+    params:
+      graph: expression
+      expression_variant: true
+      cluster_rule: grid
+      resolution: null
+      resolution_grid: [0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2.0]
+      grid_trial: full
+      grid_refine: true
+      pred_resolution: null
+      k_source: "truth-free stability grid (A2 selection run)"
+    setting_overrides:
+      "kidney_*": {resolution_grid: [0.2, 0.5, 0.8, 1.1, 1.4, 1.7, 2.0], grid_trial: short, grid_refine: false}
+  kstab:
+    description: >-
+      main row, truth-free cluster number: one full run (train_kwargs + refine) at the selector's r* (--param
+      resolution=<r*>, required; n_clusters refused) for the seeds other than 2024, 1, 2 (kidney: every seed).
+      For the non-kidney settings it equals the kgrid point at r* of the same seed
+    params: {cluster_rule: resolution, resolution: null, k_source: "truth-free r* by stability (A2; runner/tools/select_resolution.py)"}
+  kstab_expression_graph:
+    description: kstab on the expression graph at the r* chosen from kgrid_expression_graph; spatial-information analysis, not in the paper's figures
+    params: {graph: expression, expression_variant: true, cluster_rule: resolution, resolution: null, k_source: "truth-free r* by stability (A2; runner/tools/select_resolution.py)"}
+  # ---- sensitivity row with prior knowledge "true K +- 2" (not in the paper's figures), non-kidney settings only
+  # (the adapter does not enforce this). Each variant is the oracle search_res towards the job's true K
+  # (--param n_clusters=<K>, as oracle) + k_offset; report all five (mean and range), not the best.
+  # oracle_pm2_0 = oracle (same seed, same K): kept so the row is one set of five run dirs.
+  oracle_pm2_m2:
+    description: true K - 2 (prior-knowledge row; oracle search_res towards K - 2; job passes the true K)
+    params: {cluster_rule: search_res, k_offset: -2, k_source: "truth (prior-knowledge window K +- 2)"}
+  oracle_pm2_m1:
+    description: true K - 1 (prior-knowledge row)
+    params: {cluster_rule: search_res, k_offset: -1, k_source: "truth (prior-knowledge window K +- 2)"}
+  oracle_pm2_0:
+    description: true K (prior-knowledge row; = oracle)
+    params: {cluster_rule: search_res, k_offset: 0, k_source: "truth (prior-knowledge window K +- 2)"}
+  oracle_pm2_p1:
+    description: true K + 1 (prior-knowledge row)
+    params: {cluster_rule: search_res, k_offset: 1, k_source: "truth (prior-knowledge window K +- 2)"}
+  oracle_pm2_p2:
+    description: true K + 2 (prior-knowledge row)
+    params: {cluster_rule: search_res, k_offset: 2, k_source: "truth (prior-knowledge window K +- 2)"}
+provenance: >-
+  SpaGCN/SpaGCN_Mouse.py (MERFISH, per section, seed 2024), SpaGCN/kidney_SpaGCN.py,
+  SpaGCN/regeneration_SpaGCN.py and SpaGCN/SpaGCN_develop.py (same calls as the development run, whose exact script
+  was not kept); the lymph node run (seed 2024) used a seed-loop version of the same code. Changes: X holds raw counts
+  (the lymph node, development and regeneration scripts normalised an already log-normalised X a second time); the
+  cluster number comes from the variant (truth-free resolution, or a K passed by the job) instead of the true number
+  of types; the seed comes from --seed; spatial-ablation conditions were added. Details in docs/methods/SpaGCN.md.
+resources:                             # measured on a 16-thread CPU job
+  mem_gb: 8                            # peak RSS (GiB): merfish 1.5-1.7, regen 2.9-3.1, dev 0.8-0.9
+  smoke_mem_gb: 2                      # smoke peaks 0.79-0.83 GiB
+  timeout_h: 6
+  setting_overrides:
+    "lymph_*": {mem_gb: 40, timeout_h: 12}           # lymph_s6_s19_nounk oracle: 29.4 GiB, 47 min (39,167 cells; larger queries ~n^2)
+    "lymph_s6_s11_nounk": {mem_gb: 100, timeout_h: 24}   # 67,206 query cells: ~87 GiB est. (x (n/39,167)^2)
+    "lymph_s6_s26_nounk": {mem_gb: 150, timeout_h: 36}   # 82,583 query cells: ~131 GiB est.
+    # kidney: set above the 452.9 GiB budget of the server used here, so the runner refuses kidney SpaGCN there (rc 2) and
+    # it ran on a larger machine. Measured: kidney_Hour4L peak 200.1 GiB (dense n^2 float32 temporaries in search_l/train),
+    # ~78 s/epoch at 16 threads (oracle ~8-9 h, default ~4.5 h); other sections scale with (n/103,460)^2:
+    # ShamR ~138, Hour4L 200, Day14R 253, Week6R 291, Day14L 322, Week6L ~413 GiB
+    "kidney_*": {mem_gb: 470, timeout_h: 40}

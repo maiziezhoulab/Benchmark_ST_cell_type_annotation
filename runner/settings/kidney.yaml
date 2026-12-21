@@ -1,0 +1,72 @@
+# Kidney IRI: pooled snRNA-seq reference -> one Xenium section (12 settings). Every method uses the SAME
+# pooled reference (126,578 nuclei, all 6 time points), written once and shared.
+#
+# Reference label: obs['name'] recoded with the map below = the `celltype` column of the published pooled
+# runs (Kidney_all_ref/meta_data.csv of the original RCTD runs, reproduced for 126,578/126,578 nuclei;
+# the same recoding is hard-coded in Tangram/kidney_Tangram.py L51-79 and SingleR/SingleR_Kidney.r L24-33).
+# 26 original names -> 20 types. The original `name` is kept in ref obs['name'].
+# Query truth: Xenium obs['celltype_plot'] (20 types), as in every Kidney_output/<section>_cell_label.csv.
+family: kidney
+
+sources:
+  kidney_snrna:
+    dataset: kidney_snrna_pooled
+    counts: layers/counts                   # dense float32 integer counts (== X in this file, checked)
+    section_col: null
+    label_col: name
+    label_map:
+      MTAL: TAL
+      CTAL1: TAL
+      CTAL2: TAL
+      DCT-CNT: CNT
+      EC1: EC
+      EC2: EC
+      PC1: PC
+      PC2: PC
+      NewPT1: Inj_PT
+      NewPT2: FR_PT
+      Mø: Immune
+      Tcell: Immune
+    spatial: null
+    ref_obs: [name, time, orig.ident, rep]
+  kidney_xenium:
+    dataset: kidney_xenium_dir
+    file: time_{section}.h5ad               # one file per section; section = the file key (e.g. Hour4L)
+    counts: raw/X                           # int32 counts (== layers['counts']; X is normalised)
+    label_col: celltype_plot
+    spatial: obsm/spatial                   # == obs x_centroid/y_centroid (checked)
+    query_obs: []                           # region / CN (niche) are annotation-derived: not exported
+
+refs:
+  kidney_pooled:
+    source: kidney_snrna
+    select: {}
+    description: GSE139107 snRNA-seq, all 6 time points pooled (D5)
+
+defaults:
+  ref: kidney_pooled
+  eval:
+    # equivalent names are harmonised at evaluation time (one rule for every method)
+    harmonise_pred: {DTL-ATL: DTL, Per: Per-SMC}
+    harmonise_truth: {Glom-EC: EC}
+    reference_absent: truth_not_in_ref_types_after_harmonisation
+  reported_outputs:
+    - Project/*/Kidney_output/{query_section}_cell_label.csv
+    - Project/BANKSY/Kidney_output/{query_section}_BANKSY.csv
+    - Project/SpaGCN/Kidney_output/kidney_{query_section}_obs.csv
+    - {glob: Project/STdeconvolve/Kidney_output/deconProp_*.csv, pick: best}
+    - {glob: analysis/tables/preds_Kidney.csv.gz, filter: {section: '{query_section}'}}
+
+settings:
+  kidney_ShamL:   {query: {source: kidney_xenium, select: {sections: [ShamL]}},   description: 'pooled snRNA -> Xenium Sham, left kidney'}
+  kidney_ShamR:   {query: {source: kidney_xenium, select: {sections: [ShamR]}},   description: 'pooled snRNA -> Xenium Sham, right kidney'}
+  kidney_Hour4L:  {query: {source: kidney_xenium, select: {sections: [Hour4L]}},  description: 'pooled snRNA -> Xenium 4 h, left kidney'}
+  kidney_Hour4R:  {query: {source: kidney_xenium, select: {sections: [Hour4R]}},  description: 'pooled snRNA -> Xenium 4 h, right kidney'}
+  kidney_Hour12L: {query: {source: kidney_xenium, select: {sections: [Hour12L]}}, description: 'pooled snRNA -> Xenium 12 h, left kidney'}
+  kidney_Hour12R: {query: {source: kidney_xenium, select: {sections: [Hour12R]}}, description: 'pooled snRNA -> Xenium 12 h, right kidney'}
+  kidney_Day2L:   {query: {source: kidney_xenium, select: {sections: [Day2L]}},   description: 'pooled snRNA -> Xenium day 2, left kidney'}
+  kidney_Day2R:   {query: {source: kidney_xenium, select: {sections: [Day2R]}},   description: 'pooled snRNA -> Xenium day 2, right kidney'}
+  kidney_Day14L:  {query: {source: kidney_xenium, select: {sections: [Day14L]}},  description: 'pooled snRNA -> Xenium day 14, left kidney'}
+  kidney_Day14R:  {query: {source: kidney_xenium, select: {sections: [Day14R]}},  description: 'pooled snRNA -> Xenium day 14, right kidney'}
+  kidney_Week6L:  {query: {source: kidney_xenium, select: {sections: [Week6L]}},  description: 'pooled snRNA -> Xenium week 6, left kidney'}
+  kidney_Week6R:  {query: {source: kidney_xenium, select: {sections: [Week6R]}},  description: 'pooled snRNA -> Xenium week 6, right kidney'}

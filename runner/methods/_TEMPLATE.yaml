@@ -1,0 +1,109 @@
+# methods/<name>.yaml: everything the runner needs to launch one method. Copy this file to
+# methods/<name>.yaml and runner/adapters/_dummy.{py,R} to adapters/<name>.{py,R}.
+# ${...} placeholders are resolved from site.yaml (${env_roots.producer_envs}, ${r_libs.r45},
+# ${rscript}, ${repos.scgpt}, ${runner_root}) or the environment (${env:HOME}).
+# A machine-specific change goes into site.yaml method_overrides, not here.
+
+name: TEMPLATE                  # must equal the file name (without .yaml); used in run-dir paths
+description: >-
+  One line on what the method is and which output feeds pred.csv (SPEC output-to-label rule).
+language: python                # python | R
+
+# ---- environment ---------------------------------------------------------------------------
+env: ${env_roots.producer_envs}/TACCO_env   # conda prefix. python: required. R: optional (a conda env
+                                     # that has R); null = no conda env (e.g. system Rscript)
+env_status: >-
+  Free text, not read by the runner: whether this is the environment of the published runs, one
+  rebuilt from an export (name the files in runner/envs/), or a new one, with the key versions.
+interpreter: python             # python: 'python' (found inside env). R: 'Rscript' inside env, or an
+                                # absolute path such as ${rscript}
+launcher: conda_run             # conda_run: `conda run -p <env> --no-capture-output <interpreter> ...`
+                                #   (runs the env's activation scripts; default when env is set)
+                                # direct: exec <interpreter> (or <env>/bin/<interpreter>) with <env>/bin
+                                #   prepended to PATH (default when env is null)
+interpreter_args: []            # R default: ["--no-init-file"] (ignore ~/.Rprofile)
+r_libs_user: null               # R only: exported as R_LIBS_USER, e.g. ${r_libs.r45}
+env_vars: {}                    # extra variables for the adapter (machine-independent values only; never a
+                                # per-user path, never a source-dataset path or the truth root: such values, here or
+                                # in the params, are rejected, rc 4). Names containing KEY/TOKEN/SECRET/PASSW are
+                                # redacted in job.json.
+                                # Always set by the runner: CUDA_VISIBLE_DEVICES, CUDA_DEVICE_ORDER=PCI_BUS_ID,
+                                # OMP/MKL/OPENBLAS/NUMEXPR/NUMBA/... _NUM_THREADS = --threads, MC_CORES,
+                                # PYTHONHASHSEED=<seed>, PYTHONNOUSERSITE=1, PYTHONUNBUFFERED=1, MPLBACKEND=Agg,
+                                # R_PARALLEL_PORT (a free port per job, unless set here),
+                                # NUMBA_CACHE_DIR (runner-managed: site.yaml numba_cache_dir, else <run_dir>/_work/
+                                # numba_cache; a value here is ignored and recorded in job.json),
+                                # RUNNER_ROOT (the per-run code snapshot), RUNNER_SEED/THREADS/RUN_DIR/INPUT/METHOD,
+                                # RUNNER_LABEL_SPACE, RUNNER_REQUIRE_CUDA (1 = the job was given a GPU: fail if CUDA
+                                # is not visible, rio.require_cuda()), RUNNER_SETTING_OVERRIDES_APPLIED (JSON list),
+                                # RUNNER_SNAPSHOT_SHA256, RUNNER_ADAPTER_SHA256, RUNNER_ADAPTER_START_FILE,
+                                # RUNNER_COORD_PERM (spatial_mode: permuted).
+                                # Removed: PYTHONPATH, PYTHONHOME, R_LIBS, R_HOME, R_PROFILE_USER, RUNNER_SITE.
+
+# ---- adapter ---------------------------------------------------------------------------------
+adapter: adapters/TEMPLATE.py   # relative to runner/; called as
+                                # <interpreter> <adapter> --input <dir> --out <run_dir> --seed <s>
+                                #   --params <run_dir>/params.json --threads <n>
+
+label_space: reference          # reference: pred.csv labels / probs.csv columns must be reference types.
+                                # reference_free: clusters/topics (e.g. BANKSY, STdeconvolve); the runner exports
+                                # RUNNER_LABEL_SPACE and skips the vocabulary checks. Such adapters load only the
+                                # query: load_inputs(input, query_only=True) (python and R; the reference is not read)
+
+# ---- resources -------------------------------------------------------------------------------
+gpu: false                      # true: the job gets one GPU (--gpu / job-list scheduler) and must use it: a GPU
+                                # job whose process tree never holds >= 50 MiB on it is status invalid_output
+                                # (silent CPU fallback). A GPU method runs on the CPU (no GPU slot, GPUs hidden,
+                                # not checked) when its resolved params say device: cpu (e.g. via setting_overrides).
+                                # false: CUDA_VISIBLE_DEVICES="" (GPUs hidden)
+threads: null                   # default --threads for this method (null: site default_threads)
+timeout_h: null                 # kill the process tree after this many hours (null: resources.timeout_h / no limit)
+resources:                      # REQUIRED for the job-list scheduler (run.py --max-mem-gb). Without
+                                # mem_gb the site default_job_mem_gb is assumed and a warning is printed.
+  mem_gb: 4                     # expected peak RAM (GB) of one job. A job above the budget (--max-mem-gb, default
+                                # 90% of RAM) is refused (needs a larger machine); a job list runs jobs
+                                # concurrently within the budget and waits while the host's available RAM is lower.
+  # gpu_mem_gb: 44              # expected GPU memory (GB): with --jobs-per-gpu > 1, jobs on one GPU stay within its size
+  # smoke_mem_gb: 2             # RAM gate for --smoke jobs (default: site default_job_mem_gb); mem_gb and gpu_mem_gb
+                                # are not applied to smoke jobs (they run on the small smoke/ subset)
+  # timeout_h: 6                # time limit when neither the job/CLI nor the top-level timeout_h sets one
+  # setting_overrides:          # per setting (fnmatch on setting_id, later matches win), e.g.
+  #   "kidney_*": {mem_gb: 100, timeout_h: 24}     # (a match here beats the top-level timeout_h)
+expected_runtime: >-
+  Free text: runtime/memory seen in the smoke test and one full run, e.g.
+  "smoke 40 s / 2 GiB; kidney_Hour4L 25 min, 60 GiB RSS, 8 GiB GPU".
+
+# ---- randomness ------------------------------------------------------------------------------
+stochastic: false               # true if results depend on the seed (training, sampling, random init)
+default_seeds: [0]              # seeds run when --seed / the job-list seed column is empty
+                                # (stochastic methods: e.g. [0, 1, 2, 3, 4]); deterministic: [0]
+
+# ---- parameters (all defaults live here, never in the adapter) -------------------------------
+default_params:                 # written to <run_dir>/params.json and read by the adapter
+  shared_only: true             # load_inputs(shared_only=...): reference-based methods true,
+                                # reference-free methods false
+  spatial_mode: real            # real | none (the adapter drops/ignores the coordinates) | permuted (the
+                                # runner writes <run_dir>/coord_perm.tsv, numpy.default_rng(seed).permutation over
+                                # the whole query; io.py/io.R apply it to the QUERY coordinates only; same in Python
+                                # and R). A non-real mode is part of the run dir: <variant>+spatial_<mode>.
+                                # none and permuted are the spatial ablation.
+  # device: cuda                # GPU methods: device: cpu makes the runner treat the job as a CPU job
+  # epochs: 400
+  # setting_overrides:          # method-level per-setting values (fnmatch on setting_id; later matches win;
+  #   "kidney_*": {epochs: 100} # values replace, no deep merge). Resolved by the runner; params.json has the result
+  #                             # and job.json setting_overrides_applied the matched patterns.
+  # Precedence (low -> high): default_params < method-level setting_overrides < variant params
+  #   < variant-level setting_overrides < smoke_params < job/CLI (--param, --params-json, job-list params).
+smoke_params: {}                # merged over the params for --smoke runs only (keep empty unless the
+                                # smoke test would otherwise take long, e.g. {epochs: 5})
+variants:                       # run-dir level <variant>; params merged over default_params (and over the
+  default: {params: {}}         # method-level setting_overrides: a key a variant sets is never overridden by them)
+  # no_spatial:
+  #   description: spatial term switched off
+  #   params: {use_spatial: false}
+  #   setting_overrides: {"kidney_*": {device: cpu}}   # variant-level (also allowed inside params)
+
+# ---- provenance (free text, not used by the runner) ------------------------------------------
+provenance: >-
+  Where the code of the published runs came from (e.g. TACCO/Kidney_TACCO.py in this repository,
+  tacco 0.4.0.post1), how this adapter differs from it, and the docs/methods/<name>.md page.

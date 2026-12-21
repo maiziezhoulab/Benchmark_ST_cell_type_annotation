@@ -13,8 +13,9 @@ The implementation follows a supervised deconvolution pattern:
 ## Files
 - `train_spolight_reference.sh`: wrapper that performs the ordered reference-size sweep for one held-out section.
 - `spotlight_train_apply_score.R`: main end-to-end script for preprocessing, marker selection, model training, deconvolution, and evaluation.
-- `eval.ipynb`: exploratory analysis notebook.
-- `wrong_code/`: older or discarded code paths retained for reference only.
+- `spotlight_train_apply_score_kidney_fixed.R`: the kidney version of `spotlight_train_apply_score.R`.
+- `eval.ipynb`: exploratory analysis notebook (not included in this repository).
+- `wrong_code/`: older or discarded code paths retained for reference only (not included in this repository).
 
 ## Inputs
 The workflow expects a MERFISH `.h5ad` file with at least:

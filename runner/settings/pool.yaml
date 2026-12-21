@@ -1,0 +1,83 @@
+# Pool pair: our MERFISH spinal cord <-> the Pool lab's spinal-cord Xenium, on the 143 shared genes, at level L2
+# (27 harmonised classes K01..K27). The class map, the shared cell filter, the split/draw of sections with
+# per-section coordinate offsets and the `pool_` setting IDs were fixed before any run.
+#
+# The two SOURCES are pre-built by pool_build_sources.py (not part of this repository) from the class map, the
+# duplicate recount, the split/draw and the R export of the drawn sections; every map, filter and split choice is
+# already in them:
+#   - X = integer counts on the 143 shared genes (one gene order), neurons only, >= 1 count on those genes, Pool cells
+#     deduplicated; Xenium = the drawn sections only;
+#   - obs `side` (A = reference side, B = query side), `section`, `segment`, `L2_class` (K-ID or "(unmatched)"), L1, the
+#     raw labels (MERFISH `type`; Pool `neuron_type`/`group`), Pool `q4_listed`;
+#   - obsm['spatial'] = per-section offset coordinates (one layout per platform-side, so both arms of
+#     a pair see the same query coordinates); obsm['spatial_raw'] = source coordinates (not exported).
+# Reference label = L2_class with "(unmatched)" dropped (unmatched reference cells are removed before training).
+# Query truth = L2_class, "(unmatched)" kept in the query and excluded from scoring (placeholder, as the lymph
+# `unknown` rule), counted as losses per direction. L1 and the q4_listed subset are evaluation-side readings of the
+# source obs (join on orig_id); nothing else reaches the adapters (query obs = section, segment, animal/Mouse ID).
+family: pool
+
+sources:
+  pool_mer:
+    dataset: merfish_pool_pair              # derived/pool_xenium_sources/merfish_pool_pair.h5ad (pre-built source)
+    counts: X                               # int32 CSR, 143 genes
+    section_col: section
+    label_col: L2_class
+    spatial: obsm/spatial                   # per-section offsets
+    ref_obs: [Mouse ID, segment]
+    query_obs: [Mouse ID, segment]          # non-annotation metadata only
+  pool_xen:
+    dataset: pool_xenium_pair               # derived/pool_xenium_sources/pool_xenium_pair.h5ad (pre-built source)
+    counts: X
+    section_col: section
+    label_col: L2_class
+    spatial: obsm/spatial
+    ref_obs: [animal, segment]
+    query_obs: [animal, segment]
+
+refs:
+  pool_merA:
+    source: pool_mer
+    select: {where: {side: [A]}}
+    drop_types: ['(unmatched)']
+    description: MERFISH batch 0415 (mice F1 F2 M1 M2 M3), neurons of the 27 classes with >= 1 count on the 143 genes (v3 planning count 8,359)
+  pool_xenA:
+    source: pool_xen
+    select: {where: {side: [A]}}
+    drop_types: ['(unmatched)']
+    description: Pool Xenium side A (the run units of the frozen split), drawn sections, cells of the 27 classes after P3 (>= the MERFISH-A target per segment)
+
+_queries:   # YAML anchors only (ignored by the exporter)
+  merB: &merB {source: pool_mer, select: {where: {side: [B]}}}
+  xenB: &xenB {source: pool_xen, select: {where: {side: [B]}}}
+  eval_common: &eval_common
+    placeholder_types: ['(unmatched)']
+    placeholder_note: "P2 (signed v3): query cells of unmatched MERFISH types / Pool groups stay in the query, are excluded from scoring and are counted as losses per direction and level"
+    pool_level: L2
+    pool_l1_rule: "collapse each L2 prediction and truth to its L1 class (Q2 a); L1 per K-class in the frozen map evidence/label_map_pool_xenium.csv"
+
+settings:
+  # input 1: cross-platform, MERFISH -> Xenium
+  pool_merA_xenB:
+    ref: pool_merA
+    query: *xenB
+    eval: {<<: *eval_common, pool_input: 1, pool_direction: MERFISH->Xenium, pool_arm: cross-platform}
+    description: 'R1-M6 Pool input 1: MERFISH-A (0415) -> Xenium-B (drawn side-B sections), 143 genes, 27 classes'
+  # input 2: its gene-matched within-platform baseline (same query cells as input 1)
+  pool_xenA_xenB:
+    ref: pool_xenA
+    query: *xenB
+    eval: {<<: *eval_common, pool_input: 2, pool_direction: MERFISH->Xenium, pool_arm: within-platform baseline}
+    description: 'R1-M6 Pool input 2: Xenium-A -> Xenium-B (baseline of input 1; same query)'
+  # input 3: cross-platform, Xenium -> MERFISH
+  pool_xenA_merB:
+    ref: pool_xenA
+    query: *merB
+    eval: {<<: *eval_common, pool_input: 3, pool_direction: Xenium->MERFISH, pool_arm: cross-platform}
+    description: 'R1-M6 Pool input 3: Xenium-A -> MERFISH-B (0503, 18 sections), 143 genes, 27 classes'
+  # input 4: its baseline (same query cells as input 3); NOT comparable with the main MERFISH settings
+  pool_merA_merB:
+    ref: pool_merA
+    query: *merB
+    eval: {<<: *eval_common, pool_input: 4, pool_direction: Xenium->MERFISH, pool_arm: within-platform baseline}
+    description: 'R1-M6 Pool input 4: MERFISH-A -> MERFISH-B (baseline of input 3; same query)'

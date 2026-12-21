@@ -1,0 +1,136 @@
+name: scCello
+description: >-
+  scCello (katarinayuan/scCello-zeroshot, pinned Hugging Face revision) in the two lymph-node modes of the
+  paper: head_tuning (frozen BERT, linear classifier) and partial_finetune (top-2 BERT layers + pooler +
+  embedding LayerNorm + classifier, the same depth rule as for scGPT and Nicheformer). The scCello code of
+  the published runs is called as it is; validation and best-epoch selection on a
+  stratified 10% split of the reference. pred.csv = argmax of the class probabilities; probs.csv =
+  softmax(logits); native.csv = pred_label, prob_max/second, n_tied_max, best_epoch.
+language: python
+env: ${env_roots.rebuilt_envs}/scCello           # rebuild of the environment of the published runs (torch 2.6.0+cu124, transformers 4.52.4, datasets 3.6.0)
+env_status: >-
+  Rebuilt from the export of the environment used for the published scCello runs, with the same versions:
+  python 3.12, torch 2.6.0+cu124, transformers 4.52.4, datasets 3.6.0, wandb 0.20.1. No export file is
+  included in runner/envs.
+interpreter: python
+launcher: conda_run
+env_vars: {WANDB_MODE: disabled, WANDB_SILENT: "true", HF_HUB_DISABLE_TELEMETRY: "1", TOKENIZERS_PARALLELISM: "false",
+           HDF5_USE_FILE_LOCKING: "FALSE"}           # NUMBA_CACHE_DIR: runner-managed
+adapter: adapters/sccello.py
+gpu: true
+threads: 16
+timeout_h: null
+resources:
+  mem_gb: 16                                # measured summed RSS with 4 dataloader workers (full input): head 10.8 GB, partial 10.9 GB
+  gpu_mem_gb: 28                            # measured: partial_finetune 27.2 GB, head_tuning 7.9 GB
+  smoke_mem_gb: 8                           # smoke peak 7.8 GB (4 workers)
+  expected_hours: {head_tuning: 0.6, partial_finetune: 0.5, head_tuning_valblock: 0.75, partial_finetune_valblock: 0.5}   # 1 x A6000, full lymph run, batch-longest padding (2.4 h each with pad-to-2048)
+  setting_overrides:
+    "lymph_s4_s19": {mem_gb: 30}   # reference section 4: 77,868 cells (x2.02 the section-6 reference, x2.33 s6_nounk)
+expected_runtime: >-
+  One A6000 GPU, full lymph-node run with batch-longest padding: head_tuning about 0.6 h, partial_finetune
+  about 0.5 h, the *_valblock variants 0.75 h and 0.5 h (about 2.4 h each when every batch is padded to
+  2,048 tokens). Peak RAM about 11 GB with 4 dataloader workers; GPU memory 27.2 GB (partial_finetune),
+  7.9 GB (head_tuning). Details in docs/methods/scCello.md.
+stochastic: true
+default_seeds: [0, 1, 2, 3, 4]
+default_params:
+  shared_only: true
+  spatial_mode: real                        # spatial ablation switch; scCello never reads coordinates
+  mode: null                                # set by the variant; the implicit 'default' variant stops with an error
+  sccello_code: ${repos.sccello_reported}   # the scCello code tree of the published runs (read-only)
+  sccello_vocab_root: ${runner_root}/data/scCello   # shipped copy of upstream data/token_vocabulary/ (not in that tree); md5-pinned below
+  sccello_code_pins:                        # sha256 of the code files of the published runs;
+    sccello/src/cell_ontology.py: 35a1494856d9555e3038a2713fd45f1131a4acd6566e51579324ec9ae5df3e48      # a different tree stops the run
+    sccello/src/collator/collator_for_classification.py: b0c89bfdbc7deacb6607f67d1bba4ada0add9a9ee67d645b92dd352bbc9c24cf
+    sccello/src/data/data_proc.py: 44803abe11e1e7502476bc9abe97c2c1ea4931b145c0805ee63ea2a1a2535f24
+    sccello/src/model_prototype_contrastive.py: c1c0ee5660c5adc436343c7f53629d3748fbc34c99ac0700f7a362a7b5d568de
+    sccello/src/utils/config.py: a88f97f6784e8cd7591996dac1bc6e838a3f134fe66d011fffbd80d734b1a073
+    sccello/src/utils/data_loading.py: 6db15cc24af6c190b96fb5140174fbf766043ae7661ed6ec2556e98f24725db5
+    sccello/src/utils/helpers.py: ae3ef38c94f7cd6d8dd8048f78c120fb5845bb2268d8d5e697c90832d9d66933
+    sccello/src/utils/logging_util.py: 1c0f4ad67625cfa29481a060a554d5b23db17f3feb00b6887f6e18d6624681f6
+    sccello/script/head_tuning.py: 75dd521d9c8ffd95307a587e2ce8f8e670fdcfbfb549b4e9336d79ff2eb3b425
+    fine_tune_with_umap.py: 2bd2824e24b5b7807ae9e37c33150881108d48d008f6cdbb8b45de4fc90b2706
+    sccello/configs/cell_level/cell_type_classification_bert_training_probing.json: 629cf30602bbae02bc964c1817095026db86ae27021d4874d443247254d62984
+    sccello/configs/cell_level/cell_type_classification_bert_training.json: c649a7f53731d34315f1f9c28eb6364c7a044063290b68ffc7ffd64b225704cd
+  vocab_md5: {token_dictionary: 700d6b181c30553df7b6ecd0a4c59789, gene_median_dictionary: 56dbc85a02fb33c16c3819858e544620,
+              vocab_id2name: e2587e87a5d6bb8e947d53a16915f04e}
+  # ---- checkpoint: a local snapshot if checkpoint_dir exists, else a download of the pinned revision into _work ----
+  hf_repo: katarinayuan/scCello-zeroshot
+  hf_revision: e59304e5f49d661b7bd142e9b926737e34ae222d
+  checkpoint_dir: null                      # null = download the pinned revision into each run's _work. To use a local copy
+                                            # (44 MB), set it in site.yaml: method_overrides: {scCello: {default_params:
+                                            # {checkpoint_dir: ...}}}
+  weights_md5: ec7e05f6d038bad2a33608cb5e17b9fc     # pytorch_model.bin (44 MB)
+  config_md5: 194ccc277c4e8b8c1c5e4db48349933d      # config.json (= the copy the published runs used)
+  model_max_length: 2048                    # config.max_position_embeddings; the collator truncates / pads to it
+  pad_to_max_length: false                  # false = the original collator, padded to the batch's longest cell (same outputs up to
+                                            # 2.5e-6 in the logits, 4.5-7x faster); true = every batch padded to 2,048 (as published)
+  # ---- training (the original JSON config through utils.config.build_training_args + change_* overrides) ----
+  training_config: null                     # set by the variant (path relative to sccello_code)
+  num_train_epochs: null                    # null = the JSON value (change_num_train_epochs)
+  learning_rate: null                       # null = the JSON value (change_learning_rate)
+  per_device_train_batch_size: null         # null = the JSON value (24)
+  lr_scheduler_type: null                   # null = the JSON value (linear, warmup_steps 500)
+  dataloader_num_workers: 4                 # JSON: 12. Collation is deterministic, so the worker count cannot change the batches;
+                                            # 12 workers made the summed RSS 46 GB (largest single process 4 GB)
+  unfreeze_layers: 0                        # partial_finetune: 2 (top two layers + head, with the embedding LayerNorm as in the
+                                            # original code; the same depth as the published run)
+  normalize: 0                              # the original defaults (--normalize 0 --pass_cell_cls 0 --use_class_weights 0)
+  pass_cell_cls: 0
+  use_class_weights: 0
+  # ---- validation on the reference + best epoch (as upstream scCello: 10% of the training data, best macro-F1) ----
+  val_fraction: 0.1
+  validation_source: reference_split       # reference_split = the split above (primary); input_block = train on all of ref.h5ad,
+                                            # validate on the input's labelled validation block val.h5ad (the *_valblock variants,
+                                            # a sensitivity row, e.g. setting lymph_s6v7_s19_nounk: validate on section 7)
+smoke_params: {num_train_epochs: 2}
+variants:
+  head_tuning:
+    description: >-
+      main row. sccello/script/head_tuning.py --training_type linear_probing: model.bert frozen, classifier
+      trains; cell_type_classification_bert_training_probing.json (lr 5e-3, warmup 500) with the package default
+      of 20 epochs (the published run used 25: variant head_tuning_reported_epochs)
+    params: {mode: head_tuning, training_config: sccello/configs/cell_level/cell_type_classification_bert_training_probing.json,
+             unfreeze_layers: 0, num_train_epochs: 20}
+  partial_finetune:
+    description: >-
+      main row. fine_tune_with_umap.py --training_type partial_finetune --unfreeze_layers 2: BERT layers 4-5 +
+      pooler + embeddings.LayerNorm + classifier train (the top two layers + head rule used for scGPT and
+      Nicheformer; the same depth as the published run); cell_type_classification_bert_training.json as shipped
+      (lr 5e-5, 10 epochs; the published run used 15: variant partial_finetune_reported_epochs)
+    params: {mode: partial_finetune, training_config: sccello/configs/cell_level/cell_type_classification_bert_training.json,
+             unfreeze_layers: 2}
+  head_tuning_valblock:
+    description: >-
+      head_tuning trained on all reference cells and evaluated each epoch on the input's labelled validation block
+      val.h5ad (setting lymph_s6v7_s19_nounk: section 7); best macro-F1 selects the epoch (upstream rule). Not used
+    params: {mode: head_tuning, training_config: sccello/configs/cell_level/cell_type_classification_bert_training_probing.json,
+             unfreeze_layers: 0, num_train_epochs: 20, validation_source: input_block}
+  partial_finetune_valblock:
+    description: >-
+      sensitivity row, not in the paper's figures: partial_finetune (top two layers + head) trained on all
+      reference cells, validated on the labelled validation block val.h5ad (setting lymph_s6v7_s19_nounk: section 7)
+    params: {mode: partial_finetune, training_config: sccello/configs/cell_level/cell_type_classification_bert_training.json,
+             unfreeze_layers: 2, validation_source: input_block}
+  head_tuning_reported_epochs:
+    description: >-
+      as head_tuning with the 25 epochs of the published run (the value in the pinned JSON configuration). Not used.
+    params: {mode: head_tuning, training_config: sccello/configs/cell_level/cell_type_classification_bert_training_probing.json,
+             unfreeze_layers: 0}
+  partial_finetune_reported_epochs:
+    description: >-
+      as partial_finetune with the 15 epochs of the published run (--change_num_train_epochs 15). Not used.
+    params: {mode: partial_finetune, training_config: sccello/configs/cell_level/cell_type_classification_bert_training.json,
+             unfreeze_layers: 2, num_train_epochs: 15}
+provenance: >-
+  Follows the original scripts of the published runs: scCello/head_tuning.py (head tuning; a later copy of
+  the script of the published run, with the same model and trainer functions) and
+  scCello/fine_tune_with_umap.py (partial fine-tuning), which is scCello/fine_tune.py plus UMAP plotting, with the same model and trainer
+  functions. Their code tree is imported as it is and pinned by sha256; the token
+  vocabulary comes from upstream scCello (shipped in runner/data/scCello). Changes: epochs are the package
+  defaults (20 / 10) instead of the published 25 / 15; the reference defines the class space; a validation
+  split of the reference with best-epoch weights by macro-F1 (the original scripts evaluate each epoch on
+  half of the query section); seeds from --seed;
+  verified weights, asserted freezing, softmax applied once, and the query predicted in dataset order. Details
+  in docs/methods/scCello.md.

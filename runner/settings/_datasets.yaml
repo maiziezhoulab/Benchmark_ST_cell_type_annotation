@@ -1,0 +1,32 @@
+# Source datasets read by runner/inputs/export_inputs.py (fallback file).
+#
+# The exporter looks every key up first in runner/site.yaml -> `datasets:`; keys missing there are
+# taken from this file. Put your own paths under `datasets:` in site.yaml; nothing else needs to change.
+# The runner also uses these paths to refuse any job whose code or parameters point at a source
+# dataset, so methods only ever see the exported inputs (which carry no true labels of the query).
+datasets:
+  # MERFISH mouse spinal cord, 146,621 cells x 500 genes, X = integer counts (uint32), 6 imaging batches
+  merfish_0718: /path/to/MERFISH_spinal_cord_resolved_0718.h5ad
+  # Harmonised snRNA/scRNA spinal-cord atlas (Russ et al.), 52,623 nuclei, X = integer counts (CSC float64)
+  snrna_atlas: /path/to/obj_integrated_sc_nucleus.h5ad
+  # Kidney ischaemia-reperfusion snRNA-seq (GSE139107), pooled over the 6 time points, 126,578 nuclei,
+  # layers['counts'] dense
+  kidney_snrna_pooled: /path/to/Kidney/snRNA_cleaned.h5ad
+  # Folder with the 12 Xenium kidney sections time_<tp><side>.h5ad (raw.X = integer counts).
+  # Copies of these files can differ in size between servers; the input manifests record the md5 of the copy used.
+  kidney_xenium_dir: /path/to/Kidney/Xenium
+  # Open-ST metastatic lymph node, 19 sections, layers['raw'] = integer counts (X is log-normalised)
+  lymph_openst_3d: /path/to/GSE251926_metastatic_lymph_node_3d.h5ad
+  # Axolotl telencephalon Stereo-seq, development stages (layers['counts']; X is log-normalised)
+  axolotl_development: /path/to/Development.h5ad
+  # Axolotl telencephalon Stereo-seq, 5 DPI regeneration, 3 sections of one animal (layers['counts'])
+  axolotl_regeneration_5dpi: /path/to/5DPIs.h5ad
+  # Optional: a copy of the original results, only for the checks against the published outputs
+  # (the checks are skipped when this path does not exist)
+  nb_working_copy: /path/to/original_results
+  # MERFISH <-> Xenium spinal-cord pair (settings/pool.yaml): 143 shared genes, neurons only, L2_class labels,
+  # per-section offset coordinates. The Xenium sections come from the Brain Image Library record
+  # https://doi.org/10.35077/g.1196 (Pool and Cano Gomez 2026); their neuron annotations come from Cano-Gomez et al.
+  # 2026 (bioRxiv, https://doi.org/10.64898/2026.06.11.731752). The two pre-built files are not in this repository.
+  merfish_pool_pair: /path/to/merfish_pool_pair.h5ad
+  pool_xenium_pair: /path/to/pool_xenium_pair.h5ad

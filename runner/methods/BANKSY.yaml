@@ -1,0 +1,142 @@
+name: BANKSY
+description: >-
+  BANKSY 1.4.0, reference-free spatial clustering of the query section (the reference is not used).
+  pred.csv holds the BANKSY cluster IDs "cluster_<k>" for lambda = pred_lambda (the paper reported the
+  column clust_M1_lam0.2_mclust<G>). These are clusters, not reference cell types; matching them to types
+  is part of the evaluation. No probs.csv. native.csv holds every clust_* column (one per lambda) and the
+  size factors.
+language: R
+env: null
+interpreter: ${rscript}               # system R 4.5.0, as in the published runs (the conda env named in the original scripts has no R)
+launcher: direct
+interpreter_args: ["--no-init-file"]
+r_libs_user: ${r_libs.r45}      # Banksy 1.4.0, SpatialExperiment 1.18.1, scuttle 1.18.0, mclust 6.1.2 (read-only)
+env_status: >-
+  Same environment as the published runs: system R 4.5.0 with an R 4.5 library holding Banksy 1.4.0,
+  SpatialExperiment 1.18.1, scuttle 1.18.0, mclust 6.1.2 and leidenAlg 1.1.5. With seed 1 and the true
+  cluster number, the runner reproduces the published MERFISH and regeneration clusters label for label.
+label_space: reference_free   # labels are clusters, not reference types (the runner skips the vocabulary checks)
+adapter: adapters/banksy.R
+gpu: false
+threads: 4                            # BANKSY is single-threaded apart from BLAS
+timeout_h: null
+stochastic: true                      # PCA/UMAP/mclust-init/leiden use R's RNG (set.seed(seed) before the BANKSY calls)
+default_seeds: [2024, 1, 2, 3, 4]     # the first 5 seeds of the original multi-seed BANKSY and GraphST runs
+expected_runtime: >-
+  Smoke test 10-50 s, under 2.7 GiB. Full runs with 4 threads: merfish_F4C_k17 1-4 min and 1.4 GiB;
+  regen_rep12_rep3 5-8 min and 28 GiB (the count matrix is made dense, as in the original script).
+  Details in docs/methods/BANKSY.md.
+resources:                      # the count matrix is made dense (dense_counts), so RAM grows with genes x cells
+  mem_gb: 4                     # MERFISH (merfish_F4C_k17 1.3 GiB measured; 500 genes, <= 6,602 cells)
+  setting_overrides:
+    "kidney_*": {mem_gb: 8}     # peakRAM of the published runs <= 3,948 MiB (296 genes)
+    "dev_*": {mem_gb: 8}        # peakRAM of the published run: 2,811 MiB
+    "regen_*": {mem_gb: 32}     # regen_rep12_rep3 28,700 MiB = 28.0 GiB measured (27,184 genes x 8,372 cells)
+    "lymph_*": {mem_gb: 160}    # estimate: published peakRAM 119,230 MiB (R heap) x 1.25 (ratio of whole-process
+                                # to R-heap memory measured on regen) = 146 GiB; one dense 28,943 x 39,167
+                                # matrix of doubles is 8.4 GiB
+default_params:
+  shared_only: false        # reference-free: all query genes; the reference is not loaded (load_query_only)
+  spatial_mode: real        # spatial ablation: real | none (lambda = 0, BANKSY's non-spatial model) | permuted (the runner permutes the query coordinates)
+  lambda: [0, 0.2]          # BANKSY/MouseSpinal_BANKSY.r L31 (same in all original scripts): both lambdas are computed
+  pred_lambda: 0.2          # the paper's metrics used the column clust_M1_lam0.2_mclust<G>
+  k_geom: [15, 30]          # L32
+  compute_agf: true         # L89
+  use_agf: true             # L95, L101, L107
+  npcs: 20                  # BANKSY default (not set in the original scripts)
+  run_umap: true            # L99-103: the clustering does not use UMAP; kept because it is part of the published runtime
+  dense_counts: true        # L56 as.matrix(counts)
+  connect_clusters: true    # L113 connectClusters() (relabels clusters across lambdas; partitions unchanged)
+  # Cluster number. The published runs used mclust with G = the true number of cell types in the query
+  # section (L77-79). Here that is the 'oracle' variant: the job passes the number as n_clusters (e.g.
+  # merfish_F4C_k17: 59, regen_rep12_rep3: 17), so the adapter never reads the truth. The default is
+  # BANKSY's Leiden clustering at BANKSY's default resolution; the variants kgrid and kstab below choose the
+  # resolution without the truth, by stability across seeds.
+  cluster_algo: leiden
+  resolution: 1.0           # clusterBanksy() default
+  k_neighbors: 50           # clusterBanksy() default (leiden only)
+  n_clusters: null
+smoke_params: {}
+variants:
+  default: {params: {}}
+  no_spatial:
+    description: default with spatial information switched off (lambda = 0), Leiden at resolution 1.0; not used
+    params: {spatial_mode: none}
+  permuted_spatial:
+    description: default with the query coordinates permuted by the runner (coord_perm.tsv); not used
+    params: {spatial_mode: permuted}
+  oracle:
+    description: >-
+      configuration of the published runs: mclust with G = the true number of query types, passed by the job
+      (--param n_clusters=<K>). A labelled upper bound, not in the paper's figures
+    params: {cluster_algo: mclust, resolution: null}
+  oracle_no_spatial:
+    description: oracle K, lambda = 0; not used
+    params: {cluster_algo: mclust, resolution: null, spatial_mode: none}
+  oracle_permuted_spatial:
+    description: oracle K, permuted coordinates; not used
+    params: {cluster_algo: mclust, resolution: null, spatial_mode: permuted}
+  # ---- cluster number without the truth labels, chosen by stability across seeds (docs/methods/BANKSY.md).
+  # Only these variants set k_rule, cluster_seed, pred_resolution and fixed_k, so the params.json and code
+  # path of the variants above stay the same. Spatial-ablation conditions of these variants:
+  # --param spatial_mode=none|permuted (run dirs kgrid+spatial_none, kstab+spatial_permuted, ...).
+  kgrid:
+    description: >-
+      main row, truth-free cluster number; selection run for seeds 2024, 1, 2 (each query and condition):
+      BANKSY's Leiden on one embedding at the 19 resolutions 0.2-2.0 (step 0.1) in one clusterBanksy() call,
+      re-seeded before every resolution (clusterBanksy(seed = --seed)); every grid column goes to native.csv
+      (clust_* and grid_res<r> for pred_lambda). pred.csv holds the first grid column; the row of these seeds
+      is their grid_res<r*> column. r* comes from runner/tools/select_resolution.py: the lowest resolution
+      within 0.02 of the maximal mean pairwise ARI over the 3 selection seeds
+    params:
+      k_rule: grid
+      cluster_algo: leiden
+      cluster_seed: run
+      resolution: [0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2.0]
+      pred_resolution: null
+      k_source: "truth-free stability grid (A2 selection run)"
+  kstab:
+    description: >-
+      main row, truth-free cluster number, for the seeds other than the selection seeds (3, 4, 10-14): BANKSY's
+      Leiden at the selector's r* (--param resolution=<r*>, required; refused without it or with n_clusters),
+      re-seeded as in kgrid, so it equals the kgrid column at r* of the same seed. Seeds 2024, 1, 2 take their
+      row from the kgrid grid_res<r*> column
+    params:
+      cluster_algo: leiden
+      cluster_seed: run
+      resolution: null
+      k_source: "truth-free r* by stability (A2; runner/tools/select_resolution.py)"
+  fixedK:
+    description: >-
+      spatial-information analysis at a fixed cluster number, not in the paper's figures: Leiden on the same
+      embedding, resolution found by bisection to the K the job passes (--param n_clusters=<K> = the same seed's
+      K with real coordinates: for seeds 2024, 1, 2 the kgrid run's versions.json kgrid.n_clusters[grid_res<r*>],
+      for the other seeds the kstab run's n_clusters_found); bracketed by the 19-value grid (one call), then
+      bisection (fixed_k). Run with --param spatial_mode=none|permuted -> run dirs fixedK+spatial_none /
+      fixedK+spatial_permuted. select_resolution.py also reads their grid_res<r> columns when K is chosen again
+      for the no-spatial and permuted conditions
+    params:
+      k_rule: fixed_k
+      cluster_algo: leiden
+      cluster_seed: run
+      resolution: [0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2.0]
+      fixed_k: {lo_floor: 0.01, hi_cap: 16.0, max_iter: 20, res_tol: 1.0e-4}   # bisection settings; see adapters/banksy.R
+      k_source: "real condition's K (R1-M1 primary)"
+  oracle_pm2:
+    description: >-
+      sensitivity row with prior knowledge "true K +- 2", not in the paper's figures: mclust with G = K-2..K+2
+      passed by the job (--param n_clusters=[K-2,K-1,K,K+1,K+2]), one clusterBanksy() call, re-seeded before
+      every G; all five columns in native.csv (report the mean and range over the five, not the best); pred.csv =
+      the centre (G = K). Non-kidney settings only
+    params:
+      cluster_algo: mclust
+      resolution: null
+      cluster_seed: run
+      k_source: "truth (prior-knowledge window K +- 2)"
+provenance: >-
+  Follows the original scripts in BANKSY/ (MouseSpinal_BANKSY.r, Kidney_BANKSY.r, human_lymph_BANKSY.r,
+  Regeneration_BANSKY.r, Development_BANKSY.r): same BANKSY calls and parameters, same R 4.5 library.
+  Changes: standard raw-count inputs (the original lymph-node script passes the log-normalised X as counts;
+  BANKSY normalises counts itself), cell and gene IDs are never renamed, the cluster number or resolution is a parameter instead of being
+  read from the truth labels, a spatial_mode switch for the spatial ablation, and runtime measured by the
+  runner. Details in docs/methods/BANKSY.md.

@@ -1,0 +1,78 @@
+name: SpatialDWLS
+description: >-
+  Giotto Suite 4.2.2 spatialDWLS (runDWLSDeconv), Giotto's documented workflow: scran markers (top 10 per
+  type) -> makeSignMatrixDWLSfromMatrix -> query normalise/HVF/PCA/sNN/Leiden -> runDWLSDeconv (n_cell 50,
+  cutoff 2). pred.csv = argmax of the DWLS proportions; probs.csv = the proportions; NA / all-zero rows ->
+  'unassigned'. native.csv = leiden_clus, n_tied_max, dwls_na, dwls_all_zero. The earlier custom wrapper
+  (spatialDWLS/run_dwls.R), whose DWLS solve fell back to NNLS, is not used.
+language: R
+env: ${env_roots.rebuilt_envs}/giotto-r44   # rebuilt env (R 4.4.3) + Giotto 4.2.2, GiottoClass 0.4.10, GiottoUtils 0.2.5,
+                                      # GiottoVisuals 0.2.13 (the versions the earlier wrapper used), Rfast, colorRamp2, ...
+env_status: >-
+  Rebuilt environment (conda env giotto-r44, R 4.4.3) with Giotto 4.2.2, GiottoClass 0.4.10, GiottoUtils 0.2.5
+  and GiottoVisuals 0.2.13 installed from GitHub source (commits ce7c20c, fbc47b6, bf4fe69, 5117780), the Giotto
+  versions of the environment the earlier wrapper ran in. Later commits of these versions need R >= 4.5.
+interpreter: Rscript
+launcher: conda_run
+interpreter_args: ["--no-init-file"]
+r_libs_user: null
+adapter: adapters/spatialdwls.R
+gpu: false
+threads: 8                        # the runs behind the benchmark used --threads 4: at full size the query clustering
+                                  # (PCA -> sNN -> Leiden) changes with the thread count, so pass --threads 4 to match them
+timeout_h: null
+stochastic: true                  # only through the query clustering (runPCA irlba, Leiden) seeded with --seed;
+default_seeds: [0, 1, 2]          # the DWLS solve itself is deterministic (Giotto seeds its CV subsets 1..100)
+expected_runtime: >-
+  Smoke test 1-3 min / <3.2 GiB; full (4 threads): merfish_F4C_k17 27 min / 1.6 GiB, regen_rep12_rep3 12 min / 18.4 GiB,
+  kidney_Hour4L 2.54 h / 4.0 GiB, lymph_s6_s19 44 min / 43.1 GiB (the per-cell DWLS loop is single-threaded).
+resources:                      # measured peaks (runtime.json, whole process): merfish 1.6 GiB, kidney 4.0, regen 18.4
+  mem_gb: 8                     # MERFISH, kidney (one section at a time or in parallel: 4.0 GiB each), dev, snRNA
+  timeout_h: 12                 # kidney_Hour4L 2.54 h measured (runDWLSDeconv is single-threaded); largest section
+                                # Week6L (148,693 cells) ~3.7 h at the same per-cell rate
+  setting_overrides:
+    "regen_*": {mem_gb: 24}     # 18.4 GiB measured (27,184-gene reference and query)
+    "lymph_*": {mem_gb: 64}     # lymph_s6_s19: 43.1 GiB / 44 min measured (28,943 genes, 38,555 + 39,167 cells)
+    # lymph node replicate pairs: 43.1 GiB x max(reference ratio, query ratio) against lymph_s6_s19 + 5%, rounded up
+    # to a multiple of 5 GiB (of 10 above 100). lymph_s2_s19 (x 1.241: 56.1) and s6_s36 (x 1.039) stay at 64.
+    "lymph_s6_s11_nounk": {mem_gb: 80}    # query 67,206 (x 1.716): 74.0 -> 77.7 -> 80
+    "lymph_s6_s26_nounk": {mem_gb: 100}   # query 82,583 (x 2.108): 90.9 -> 95.4 -> 100
+    "lymph_s4_s19": {mem_gb: 100}   # reference of 77,868 cells (2.02x section 6, 2.33x section 6 without 'unknown')
+default_params:
+  shared_only: true             # a change from the vignette: the reference is restricted to shared_genes.txt before
+                                # normalisation and marker selection. With the full reference Giotto's DWLS solver
+                                # crashes on the kidney smoke test (nearPD/eigen). Changes something only where the
+                                # reference has more genes than the query (kidney, snRNA)
+  spatial_mode: real            # spatial ablation: runDWLSDeconv uses no coordinates -> none/permuted identical by construction
+  # single-cell signature (deconvolution.Rmd)
+  marker_min_feats: 3           # findMarkers_one_vs_all(method = "scran", min_feats = 3)
+  markers_per_type: 10          # markers_scran[, head(.SD, 10), by = "cluster"]
+  # query clustering that defines runDWLSDeconv's cluster_column (visium_mouse_brain.Rmd, filterGiotto skipped)
+  scalefactor: 6000             # normalizeGiotto(scalefactor = 6000)
+  use_hvf: true                 # calculateHVF() (default method) -> runPCA(feats_to_use = "hvf")
+  nn_dimensions: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]   # createNearestNetwork(dimensions_to_use = 1:10, k = 15)
+  nn_k: 15
+  leiden_resolution: 0.4        # doLeidenCluster(resolution = 0.4, n_iterations = 1000), run with doLeidenClusterIgraph
+  leiden_n_iterations: 1000
+  # runDWLSDeconv defaults
+  n_cell: 50
+  cutoff: 2
+  patch_giotto: true            # small fixes of 4 Giotto internals (P1 crash on 1-gene systems, P2 '==' typo, P3 1-cell
+                                # clusters, P4 empty dampening constant); false = Giotto verbatim (crashes on e.g.
+                                # the merfish smoke test, kidney_Hour12L/R). See _lib/giotto_dwls_patch.R
+smoke_params: {}
+variants:
+  default: {params: {}}
+  no_spatial:
+    description: spatial_mode none; runDWLSDeconv uses no coordinates, so identical to default by construction. Not used
+    params: {spatial_mode: none}
+  permuted_spatial:
+    description: permuted coordinates; identical to default by construction (runDWLSDeconv uses no coordinates). Not used
+    params: {spatial_mode: permuted}
+provenance: >-
+  Giotto's documented spatialDWLS workflow (Giotto_website vignettes deconvolution.Rmd and visium_mouse_brain.Rmd),
+  with Giotto 4.2.2 (GitHub drieslab/Giotto@ce7c20c), GiottoClass 0.4.10 (@fbc47b6), GiottoUtils 0.2.5 (@bf4fe69)
+  and GiottoVisuals 0.2.13 (@5117780). It replaces the earlier custom wrapper spatialDWLS/run_dwls.R (MERFISH
+  copy; described in spatialDWLS/README.md), whose DWLS solve failed and fell back to NNLS. Changes against the vignettes: filterGiotto is not
+  run (no query cell is dropped), doLeidenClusterIgraph replaces doLeidenCluster (no Python needed), the reference
+  is restricted to the shared genes, and four Giotto internals are patched. Details in docs/methods/SpatialDWLS.md.

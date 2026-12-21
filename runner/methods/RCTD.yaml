@@ -1,0 +1,80 @@
+name: RCTD
+description: >-
+  RCTD (spacexr) in doublet mode, as in the published runs. pred.csv = first_type for every fitted cell (the
+  rule used for the published labels; the reject and doublet classes are not used); cells removed by
+  RCTD's UMI filter -> 'unassigned'. probs.csv = the full-mode weights (unnormalised); native.csv =
+  spot_class, first/second_type, first/second_class, min_score, singlet_score, conv_*, doublet weights.
+language: R
+env: null
+interpreter: ${rscript}               # system R 4.5.0
+launcher: direct
+interpreter_args: ["--no-init-file"]
+r_libs_user: ${r_libs.r45}      # spacexr 2.2.1
+env_status: >-
+  Same environment as the published runs: system R 4.5.0 with an R 4.5 library holding spacexr 2.2.1,
+  Matrix 1.7.3, future 1.67.0, doParallel 1.0.17, foreach 1.5.2 and quadprog 1.5.8 (system OpenBLAS
+  0.3.20). The runner reproduces the published MERFISH labels exactly and 98.3% of the kidney labels;
+  the rest comes from the unseeded subsampling of types with more than 10,000 nuclei in Reference().
+adapter: adapters/rctd.R
+gpu: false
+threads: 16
+timeout_h: null
+stochastic: false                     # deterministic given the seed (Reference() downsampling >10,000 cells/type
+default_seeds: [0]                    #  and choose_sigma_c's 1,000-pixel sample use R's RNG, seeded by --seed)
+expected_runtime: >-
+  Smoke test 1-4 min, under 2 GiB (4 threads); merfish_F4C_k17 5 min and 1.3 GiB (8 threads);
+  kidney_Hour4L 43 min and 14 GiB (16 threads). Details in docs/methods/RCTD.md.
+resources:                     # peak grows with --threads (max_cores PSOCK workers each hold the fitting data);
+  mem_gb: 4                    # measured at 16 threads unless noted: merfish 1.3 GiB (8 threads)
+  setting_overrides:
+    "kidney_*": {mem_gb: 20}   # kidney_Hour4L 13.6 GiB
+    "snrna*": {mem_gb: 12}     # snrna_F4C 8.9 GiB
+    "regen_*": {mem_gb: 6}     # regen_rep12_rep3 3.4 GiB
+    "lymph_*": {mem_gb: 12}    # lymph_s6_s19 8.6 GiB, 10.5 min
+    # other lymph-node section pairs (estimates): 8.6 GiB x max(reference ratio, query ratio) against
+    # lymph_s6_s19 + 5%, rounded up to 5 (the PSOCK workers hold the fitting data, which grows with the query)
+    "lymph_s6_s11_nounk": {mem_gb: 20}   # query 67,206 (x 1.716): 14.8 -> 15.5 -> 20
+    "lymph_s6_s26_nounk": {mem_gb: 20}   # query 82,583 (x 2.108): 18.1 -> 19.0 -> 20
+    "lymph_s4_s19": {mem_gb: 25}   # reference section 4: 77,868 cells (x2.02 the section-6 reference, x2.33 s6_nounk)
+default_params:
+  shared_only: false        # the published runs passed the full reference (and query) gene sets; RCTD
+                            # computes nUMI over all genes and restricts to shared genes itself
+  doublet_mode: doublet     # RCTD/RCTD_MouseSpinal.r L125 and all other original RCTD scripts
+  max_cores: threads        # 'threads' = the runner's --threads (published runs: 4, kidney 1). Labels do not depend
+                            # on it (pred/native labels identical at 2 vs 4 threads, smoke); the weights
+                            # (probs.csv) differ by <= 1.7e-5 across thread counts (byte-identical at equal
+                            # threads). Compare probs only at equal threads
+  spatial_mode: real        # spatial ablation switch; RCTD doublet mode does not use coordinates (recorded, no effect)
+  # --- per-setting values (line numbers of the original scripts in docs/methods/RCTD.md) ---
+  # defaults = the original lymph-node, axolotl and snRNA scripts (e.g. RCTD/development_RCTD.r L91-93,
+  # RCTD/scNucleus.r L88-90). The script of the published lymph-node run, RCTD/humanLymph_runTime.r, uses
+  # these values too (UMI_min_sigma 55, L119); RCTD/HumanLymph_rctd.r sets UMI_min_sigma 80 instead (L76)
+  ref_min_UMI: 20           # make_reference_from_series(min_UMI = 20)
+  CELL_MIN_INSTANCE: 2      # type filter in the reference and create.RCTD(CELL_MIN_INSTANCE)
+  UMI_min: 1                # create.RCTD(UMI_min)
+  set_config: true          # config changed after create.RCTD:
+  config_UMI_min_sigma: 55  #   config$UMI_min_sigma <- 55
+  config_UMI_min_cap: 20    #   config$UMI_min <- min(config$UMI_min, 20)
+  config_UMI_max: "Inf"     #   config$UMI_max <- Inf
+  setting_overrides:        # resolved by the runner (fnmatch on setting_id; later matches win)
+    "merfish_*":            # RCTD/RCTD_MouseSpinal.r: no config change after create.RCTD
+      set_config: false
+    "kidney_*":             # RCTD/Kidney_createObject.r (Reference min_UMI = 1, no type filter) + RCTD/kidney_RCTD.r
+      ref_min_UMI: 1
+      CELL_MIN_INSTANCE: 1
+      config_UMI_min_cap: 0  # config$UMI_min <- min(config$UMI_min, 0)
+smoke_params: {}
+variants:
+  default: {params: {}}
+  shared_genes:
+    description: reference and query restricted to shared_genes.txt before RCTD; not used
+    params: {shared_only: true}
+provenance: >-
+  Follows the original scripts in RCTD/: RCTD_MouseSpinal.r for MERFISH, Kidney_createObject.r and
+  kidney_RCTD.r for the kidney, and the lymph-node, development and snRNA scripts (HumanLymph_rctd.r,
+  development_RCTD.r, scNucleus.r and the *_createObject.r files) for the other datasets. For the lymph
+  node, UMI_min_sigma is 55 as in RCTD/humanLymph_runTime.r, the script of the published run (HumanLymph_rctd.r
+  sets 80). Changes: raw
+  integer counts from the standard inputs (the original scripts cast normalised values to integers for the
+  lymph-node and axolotl data), the "/" to "_" renaming of type names is reversed in the outputs,
+  max_cores = --threads, and no SCRef/rds side files. Details in docs/methods/RCTD.md.

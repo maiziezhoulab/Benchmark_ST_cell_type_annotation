@@ -1,0 +1,75 @@
+name: STdeconvolve
+description: >-
+  STdeconvolve 1.3.2 (reference-free LDA topic model of the query section). pred.csv = argmax topic
+  "topic_<k>" (reference-free; not in the reference vocabulary); probs.csv = topic proportions theta
+  (getBetaTheta perc.filt = 0.05); cells removed by STdeconvolve's filters -> 'unassigned'.
+  native.csv = in_corpus, n_tied_max, K_chosen.
+language: R
+env: ${env_roots.rebuilt_envs}/STdeconvolve   # rebuilt env (R 4.4.3) + STdeconvolve 1.3.2, topicmodels 0.2-17,
+                                        # peakRAM 1.0.2 (same versions as the published runs' env)
+env_status: >-
+  Rebuilt environment (R 4.4.3) with the versions of the published runs' environment: STdeconvolve 1.3.2 installed
+  from GitHub JEFworks-Lab/STdeconvolve@13b1953 (branch 'package'; Bioconductor's last release is 1.8.0),
+  topicmodels 0.2-17, slam, clue and scatterpie (conda-forge), peakRAM 1.0.2 (CRAN).
+interpreter: Rscript
+launcher: conda_run
+interpreter_args: ["--no-init-file"]
+r_libs_user: null
+label_space: reference_free   # labels are clusters/topics, not reference types (runner validation)
+adapter: adapters/stdeconvolve.R
+gpu: false
+threads: 4
+timeout_h: null
+stochastic: true                  # topicmodels VEM initialisation (fitLDA seed = --seed)
+default_seeds: [0, 1, 2, 3, 4]    # seed 0 = fitLDA's default, i.e. the published runs
+expected_runtime: >-
+  Smoke test 5-36 s / <0.5 GiB; full: merfish_F4C_k17 102 s / 0.3 GiB, regen_rep12_rep3 690 s / 3.6 GiB,
+  kidney_Hour4L 13 min / 1.2 GiB, lymph_s6_s19 16 min / 15.6 GiB (lda_ncores 1).
+resources:
+  mem_gb: 8                     # measured: merfish 0.3 GiB, regen 3.6 GiB, kidney_Hour4L 1.2 GiB
+  setting_overrides:
+    "lymph_*": {mem_gb: 24}     # lymph_s6_s19 15.6 GiB measured
+default_params:
+  shared_only: false       # reference-free: all query genes; the reference is not loaded (load_query_only)
+  spatial_mode: real       # spatial ablation: STdeconvolve uses no coordinates, so none/permuted give the same result (recorded)
+  round_counts: true       # mouse_spinal_STdeconvolve.r L64 round(cd) (no-op on integer counts)
+  min_reads: 0             # cleanCounts L70
+  min_detected: 0          # cleanCounts L71
+  remove_above: 1.0        # restrictCorpus L77
+  remove_below: 0.05       # L78
+  n_top_od: 500            # L79
+  perc_rare_thresh: 0      # fitLDA L98
+  perc_filt: 0.05          # getBetaTheta L108
+  beta_scale: 1000         # L109
+  lda_ncores: 1            # fitLDA ncores: 1 = the original scripts' default and the published timing. 'threads'
+                           # (= --threads) fits the K values in parallel; each fit is seeded, so the models are
+                           # the same, but the wall time is then not comparable with the published one
+  # K selection. Published runs: perplexity-minimising K over 2-9 (optimalModel opt = "min").
+  k_select: perplexity     # perplexity | fixed (fixed needs n_topics from the job, e.g. the true K = oracle)
+  ks: [2, 3, 4, 5, 6, 7, 8, 9]
+  opt: min
+  n_topics: null
+  min_lib_size: 10         # cleanCounts(min.lib.size): mouse_spinal (L69), regeneration (L78), development (L82)
+  setting_overrides:       # resolved by the runner (job.json setting_overrides_applied shows the value used)
+    "kidney_*": {min_lib_size: 0}   # Kidney_STdeconvolve.r L24
+    "lymph_*": {min_lib_size: 0}    # HumanLymph_STdeconvolve.r L59
+smoke_params: {}
+variants:
+  default: {params: {}}
+  no_spatial:
+    description: spatial_mode none; STdeconvolve uses no coordinates, so identical to default by construction. Not used
+    params: {spatial_mode: none}
+  permuted_spatial:
+    description: permuted coordinates; identical to default by construction. Not used
+    params: {spatial_mode: permuted}
+  oracle:
+    description: fixed K = the true number of query types, passed by the job (--param n_topics=<K>); labelled upper bound, not used
+    params: {k_select: fixed}
+  kpool: {description: "fixed K = the setting's pooled-perplexity K* over seeds 0-9 (kstar.tsv, runner/tools/select_k_pooled.py), passed by the job; main row for the seeds whose own K differs from K*", params: {k_select: fixed}}
+provenance: >-
+  STdeconvolve/mouse_spinal_STdeconvolve.r (MERFISH), with identical calls in STdeconvolve/regeneration_STdeconvolve.r,
+  development_STdeconvolve.r, Kidney_STdeconvolve.r and HumanLymph_STdeconvolve.r (only cleanCounts min.lib.size
+  differs, set per setting). Changes: raw-count query from the runner, cell and gene IDs never renamed (the
+  regeneration script applies make.unique to them), fitLDA seed from --seed (seed 0 = the published
+  runs), K selection as a parameter, and filtered cells written as 'unassigned'. Details in
+  docs/methods/STdeconvolve.md.

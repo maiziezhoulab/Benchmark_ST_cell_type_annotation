@@ -1,0 +1,26 @@
+name: _dummy
+description: >-
+  Test method: predicts the most frequent reference label for every query cell; probs = the
+  reference type frequencies. Allocates alloc_mib in the adapter and child_alloc_mib in a child
+  process for hold_s seconds, to test the process-tree RSS measurement.
+language: python
+env: ${env_roots.rebuilt_envs}/runner
+interpreter: python
+launcher: conda_run
+adapter: adapters/_dummy.py
+gpu: false
+threads: 2
+stochastic: false
+default_seeds: [0]
+default_params:
+  shared_only: true
+  alloc_mib: 512
+  child_alloc_mib: 256
+  hold_s: 4
+smoke_params: {hold_s: 2}
+variants:
+  default: {params: {}}
+  fail: {description: exits with code 1 before writing outputs, params: {fail: true}}
+  drop_cell: {description: writes pred.csv without one query cell (bypassing io.py), params: {drop_cell: true}}
+expected_runtime: "~6 s"
+provenance: runner test fixture

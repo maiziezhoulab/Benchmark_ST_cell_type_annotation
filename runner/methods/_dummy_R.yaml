@@ -1,0 +1,23 @@
+name: _dummy_R
+description: >-
+  Test method (R): same as _dummy (most frequent reference label, probs = type frequencies),
+  using common/io.R on the MTX export.
+language: R
+env: null
+interpreter: ${rscript}              # system R 4.5.0
+launcher: direct
+interpreter_args: ["--no-init-file"]
+r_libs_user: ${r_libs.r45}
+adapter: adapters/_dummy.R
+gpu: false
+threads: 2
+stochastic: false
+default_seeds: [0]
+default_params:
+  shared_only: true
+  hold_s: 2
+smoke_params: {}
+variants:
+  default: {params: {}}
+expected_runtime: "~4 s"
+provenance: runner test fixture

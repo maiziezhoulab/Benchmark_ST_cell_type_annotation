@@ -1,0 +1,56 @@
+name: Seurat
+description: >-
+  Seurat v5 label transfer (LogNormalize, 2,000 vst HVGs, PCA; FindTransferAnchors with
+  reference.reduction = "pca", dims 1:30; TransferData dims 1:30), as in the published runs. pred.csv =
+  predicted.id; probs.csv = prediction.score.<type>; native.csv = predicted.id, prediction.score.max and
+  n_types_at_max (number of types tied at the top score).
+language: R
+env: null
+interpreter: ${rscript}               # system R 4.5.0
+launcher: direct
+interpreter_args: ["--no-init-file"]
+r_libs_user: ${r_libs.r45}      # Seurat 5.3.1, SeuratObject 5.2.0
+env_status: >-
+  Same R library as the published runs: R 4.5.0, Seurat 5.3.1, SeuratObject 5.2.0. With it the published
+  MERFISH labels reproduce exactly.
+adapter: adapters/seurat.R
+gpu: false
+threads: 4                            # Seurat's steps here are single-threaded (future plan sequential)
+timeout_h: null
+stochastic: false                     # RunPCA seed.use = 42 and annoy seeds are fixed inside Seurat
+default_seeds: [0]
+expected_runtime: >-
+  Smoke test 6-13 s / <1 GiB; merfish_F4C_k17 36 s / 1.4 GiB; kidney_Hour4L 4.3 min / 15 GiB (4 threads);
+  variant kfilter200: merfish 11 min, kidney 34 min / 17 GiB.
+resources:
+  mem_gb: 4
+  setting_overrides:
+    "kidney_*": {mem_gb: 20}
+    "lymph_*": {mem_gb: 12}      # lymph_s6_s19: 5.6 GiB / 2 min measured (4 threads)
+    "lymph_s6_s26_nounk": {mem_gb: 15}   # scaled from lymph_s6_s19 by the query-size ratio: 5.6 x 2.108 = 11.8 GiB, plus margin
+    "snrna*": {mem_gb: 12}       # snrna_F4C: 5.8 GiB / 1.2 min measured (4 threads)
+    "lymph_s4_s19": {mem_gb: 15}   # reference of 77,868 cells (2.02x section 6, 2.33x section 6 without 'unknown')
+default_params:
+  shared_only: false        # the published runs passed the full gene sets (kidney ref: 27,133 genes);
+                            # HVGs are chosen on the full reference, FindTransferAnchors keeps those in the query
+  dims: 30                  # dims = 1:30 in FindTransferAnchors and TransferData (all original scripts)
+  k_filter: "NA"            # FindTransferAnchors(k.filter): "NA" = the Seurat >= 5.0 default (no anchor
+                            # filtering; reproduces the published MERFISH run). Seurat 4.x used 200.
+  spatial_mode: real        # real / none / permuted coordinates (spatial ablation); Seurat ignores coordinates, no effect
+smoke_params: {}
+variants:
+  default: {params: {}}
+  shared_genes:
+    description: reference and query restricted to shared_genes.txt first (HVGs chosen among shared genes); not used
+    params: {shared_only: true}
+  kfilter200:
+    description: >-
+      FindTransferAnchors(k.filter = 200), the Seurat 4.x default; agrees 98.2% with the published kidney
+      labels (87.4% for the Seurat 5 default). Not used
+    params: {k_filter: 200}
+provenance: >-
+  Seurat/seurat_Mouse.r (MERFISH), Seurat/Kidney_Seurat.r (kidney), Seurat/Seurat_HumanLymph.r,
+  Seurat/Seurat_development.r, Seurat/Seurat_regeneration.r and Seurat/Seurat_scNucleus.r, which all make
+  the same Seurat calls. Changes: the adapter reads the runner's raw-count inputs (the original scripts read
+  CSVs and cast them to integers; for the lymph-node and axolotl data these held normalised values), and the runtime and memory profiling code is
+  removed because the runner measures both. Details in docs/methods/Seurat.md.

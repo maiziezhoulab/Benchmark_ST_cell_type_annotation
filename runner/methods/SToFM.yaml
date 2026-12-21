@@ -1,0 +1,165 @@
+name: SToFM
+description: >-
+  SToFM (PharMolix/SToFM, pretrained ckpt/: cell encoder + SE(2) Transformer) on the lymph node, with the
+  preprocessing of the original benchmark scripts (gene mapping via Geneformer gene_name_id_dict) and model
+  selection on validation data from the reference. Mode head_tuning = the package's downstream path: frozen
+  embeddings (get_embeddings.py) + the paper's task head (three fully connected layers, LeakyReLU; 10% validation
+  split of the reference, early stopping). The settings of the original fine-tuning script (3 unfrozen SE(2)
+  layers, MLP 512, class weights, lr, patience, balanced-accuracy selection) are variant
+  partial_finetune_yuling0926, the paper's partial fine-tuning row.
+  pred.csv = argmax of the head's class probabilities; probs.csv = softmax(logits); native.csv = pred_label,
+  prob_max/second, n_tied_max, best_epoch, subslice.
+language: python
+env: ${env_roots.producer_envs}/SToFM            # the original runs' env (python 3.10.19, torch 2.6.0+cu124, transformers 4.57.1,
+                                          # scanpy 1.11.5, anndata 0.11.4), read-only by path. It lacks python-igraph / leidenalg,
+                                          # which the original runs took from a ~/.local user site (the runner hides user sites):
+                                          # see python_overlay
+env_status: >-
+  The environment of the original SToFM runs, used read-only: python 3.10.19, torch 2.6.0+cu124, transformers 4.57.1,
+  datasets 4.8.5, scanpy 1.11.5, anndata 0.11.4, numpy 2.2.6, scikit-learn 1.7.2. A pinned overlay (igraph 0.11.9,
+  leidenalg 0.10.2, texttable 1.7.0) replaces the packages the original runs took from a user site-packages
+  directory. On sections 6 and 19 the model inputs are byte-identical to those built with that user site; on the
+  section-7 validation block of the *_valblock variants the virtual cells differ (Leiden ARI 0.879).
+interpreter: python
+launcher: conda_run
+env_vars: {HF_HUB_OFFLINE: "1", TRANSFORMERS_OFFLINE: "1", HF_DATASETS_OFFLINE: "1", TOKENIZERS_PARALLELISM: "false",
+           HDF5_USE_FILE_LOCKING: "FALSE", WANDB_MODE: disabled}   # NUMBA_CACHE_DIR: runner-managed
+adapter: adapters/stofm.py
+label_space: reference
+gpu: true
+threads: 8                                # CPU parts: tokenisation, Leiden virtual cells, sub-slice neighbour graphs
+timeout_h: null
+resources:
+  mem_gb: 8                               # measured peak RSS, full lymph run: head_tuning 3.0 GB, partial_finetune_yuling0926 3.3 GB
+  gpu_mem_gb: 30                          # measured process peak 28.5 GB at the cell-encoder step (torch's own peak allocation 6.0 GB;
+                                          # the rest is the caching allocator over variable-length batches): one SToFM job per GPU
+  smoke_mem_gb: 4                         # smoke peaks 1.8-2.1 GB
+  expected_hours: {head_tuning: 0.4, head_tuning_valblock: 0.5, partial_finetune_yuling0926: 0.55,
+                   partial_finetune_yuling0926_valblock: 0.65, head_tuning_yuling0926: 0.45}   # 1 x A6000 shared with other jobs (host
+                                          # load 120-150): measured head_tuning 0.36 h (cell encoder 16 min of it), partial_finetune_yuling0926
+                                          # 0.50 h (100 epochs); valblock = + the 25,998-cell section-7 block
+  setting_overrides:
+    "lymph_s4_s19": {mem_gb: 10}   # reference of 77,868 cells (2.02x section 6, 2.33x section 6 without 'unknown')
+expected_runtime: >-
+  One A6000 shared with other jobs: head_tuning 0.36 h (16 min of it the cell encoder), partial_finetune_yuling0926
+  0.50 h (100 epochs); the *_valblock variants also embed the 25,998-cell section-7 block. Peak GPU memory 28.5 GB,
+  so run one SToFM job per GPU.
+stochastic: true
+default_seeds: [0, 1, 2, 3, 4]
+default_params:
+  shared_only: true
+  spatial_mode: real                      # spatial ablation: real | permuted only; 'none' is refused (no faithful switch-off)
+  mode: null                              # set by the variant; the implicit 'default' variant stops with an error
+  # ---- code (the original scripts' SToFM tree = upstream PharMolix/SToFM @2354d57 + their edits; read-only, imported in place) ----
+  stofm_repo: ${repos.stofm}
+  geneformer_dir: ${repos.stofm}/geneformer_001        # Geneformer 0.0.1 copy the original scripts put first on sys.path (model/utils.py)
+  finetune_script: fine_tune_embedding.py             # Pooler, MLPClassifier, get_class_weights, run_model_on_graphs
+  preprocess_script: preprocessing/preprocess_lymph.py # tokenize() (the gene-mapping fix)
+  stofm_code_pins:                        # sha256 of the files imported from that tree; a different tree stops the run
+    model/__init__.py: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+    model/extraction.py: fe953c127b68aaa53390854d46264efa0b793aabab09cfe074cb8a7fe53994dd
+    model/se2transformer.py: c41fc02daa565076ca0f1b057a189530cb317e2514a03cb82e626044c1340e6d
+    model/utils.py: 74afc8017d2e65fad1af4106bbf149a13e8916c7023eb28330b00592fc275a22
+    fine_tune_embedding.py: 40494ac63f0ad8b00a03936cad77a06f0fcf4f299cf90657ff80868a49380421
+    preprocessing/preprocess_lymph.py: 47bc90d578790f8ef1075059ded392efbd1816df99725658f50bc97698927f1c
+    geneformer_001/geneformer/__init__.py: 8606f7cf4b5d39ebabfc92e2b581d5875aa51cf2d335eb381e88005ed0e52103
+    geneformer_001/geneformer/collator_for_classification.py: 1e7e7475d70938dd4ad3ef92b807a4749d4c28bce6e2b232f4bac0349f44fcb0
+    geneformer_001/geneformer/emb_extractor.py: 8bd25231c0a8b160cff2d48361dfa2f241348cc864811aeeda86c98c28d6b611
+    geneformer_001/geneformer/in_silico_perturber.py: ba212125a2088ebea7a615705221e98db99dbfba0219a55889af0b3dbbe899d7
+    geneformer_001/geneformer/in_silico_perturber_stats.py: ac9eeebf16c4d887013aec8e3c643489fb4435d6568c3a77a8a5d537d12fe899
+    geneformer_001/geneformer/pretrainer.py: cfbcee614bf38fb4e9ece0d076ede98c89f7240986d28154638cf9040dcc99b4
+    geneformer_001/geneformer/tokenizer.py: 5a793c4605fed77a434c075f38bb190b81b85da8201c06141bf5cf7911aed5b2
+    geneformer_001/geneformer/token_dictionary.pkl: ab9dc40973fa5224d77b793e2fd114cacf3d08423ed9c4c49caf0ba9c7f218f1
+    geneformer_001/geneformer/gene_median_dictionary.pkl: b3b589bb5ec75040d05fc44dd6bf0184cf87f3c362cf158d196a6ed3b7fe5f39
+  python_overlay: ${env_roots.rebuilt_envs}/SToFM_overlay/site-packages   # pip --no-deps --target: igraph 0.11.9, leidenalg 0.10.2,
+                                          # texttable 1.7.0 (= the versions in the original user site); appended after the env's
+                                          # site-packages
+  python_overlay_sha256: 715b051056e5ea71c0b34e22eefdd9983b18a168c5f81553300f0e068b7d6827   # tree digest (adapter tree_digest
+                                          # over the 114 files); a different overlay stops the run
+  # ---- checkpoint (ckpt/ of the SToFM tree; the README's Google Drive release) ----
+  ckpt_dir: ${repos.stofm}/ckpt
+  ckpt_md5: {se2transformer: 9155bc90983f98f78072cbf686356f5b, config: 4426357fe918c035e75924dbf47b50e1,
+             cell_bert_config: 81d26da12be25c6f26ca78cdf827fa4f, cell_bert_weights: 92367e76c3f74c2b58aa41999f2c9060,
+             cell_proj: 85469462e3a975673a96bbcf5db1811c}
+  stofm_vocab_root: ${runner_root}/data/SToFM   # shipped copies of geneformer_001/geneformer/*.pkl (md5 = the SToFM tree's copies)
+  vocab_md5: {token_dictionary: 700d6b181c30553df7b6ecd0a4c59789, gene_median_dictionary: 56dbc85a02fb33c16c3819858e544620,
+              gene_name_id_dict: deda344534fca29565224738cda348cd}
+  min_vocab_genes: 1000                   # refuse inputs whose genes do not map (mouse data needs the homologue map: not implemented)
+  # ---- multi-scale processing (get_embeddings.py defaults = paper Table A.8) ----
+  split_num: 1000                         # sub-slice scale
+  leiden_res: 1.0                         # virtual-cell Leiden resolution
+  leiden_alpha: 0.2                       # extraction.get_hypernodes: alpha weights the COORDINATES, (1 - alpha) the expression PCA;
+                                          # = the paper's alpha 0.8 (Algorithm 1 weights the expression by alpha). Same setting.
+  cell_encoder_batch_size: 32             # get_embeddings.py / the original ensure_cell_embeddings
+  graph_batch_size: 4                     # get_embeddings.py --batch_size
+  # ---- validation on the reference ----
+  val_fraction: 0.1                       # paper App. C.2: 10% of the training set validates (stratified here, as the other FMs)
+  validation_source: reference_split      # input_block = train on all of ref.h5ad, validate on val.h5ad (the *_valblock variants)
+  # ---- head_tuning (main): the paper's head; values the package / paper do not give were fixed before any full-size run ----
+  head_hidden: [256, 256]                 # three fully connected layers (paper C.2): 256 -> 256 -> 256 -> n_types; widths fixed beforehand
+  head_leaky_slope: 0.01                  # LeakyReLU (paper C.2); slope = the PyTorch default
+  lr: 1.0e-4                              # AdamW + linear schedule, max lr 1e-4, warm-up 500 steps, batch 16 x accumulation 4:
+  warmup_steps: 500                       #   the paper's only training configuration (Table A.8, pretraining); fixed beforehand
+  batch_size: 16                          #   for the head (cells per batch)
+  grad_accum_steps: 4
+  weight_decay: 0.01                      # PyTorch AdamW default (not given)
+  epochs: 100                             # upper bound; early stopping below (paper C.2: "early stopping ... on the validation set")
+  eval_every: 1
+  patience: 10                            # evaluations without a strictly better validation score
+  selection_metric: macro_f1              # the paper's "performance" in its ablations (Tables A.2-A.7: Macro F1)
+  cudnn_deterministic: false
+  cudnn_benchmark: null
+smoke_params: {epochs: 2, eval_every: 1}
+variants:
+  head_tuning:
+    description: >-
+      main row. The package's downstream path: frozen cell encoder + frozen SE(2) Transformer embeddings (get_embeddings.py:
+      split 1,000, Leiden 1.0, alpha 0.2 = paper 0.8), then the paper's head (3 fully connected layers, LeakyReLU)
+      trained on a 90% stratified split of the reference, best validation macro-F1 with early stopping (patience 10)
+    params: {mode: head_tuning}
+  head_tuning_valblock:
+    description: >-
+      sensitivity row, not in the paper's figures: head_tuning trained on all reference cells, validated on the
+      input's labelled validation block val.h5ad (setting lymph_s6v7_s19_nounk: section 7, embedded as its own
+      slice); same rule
+    params: {mode: head_tuning, validation_source: input_block}
+  partial_finetune_yuling0926:
+    description: >-
+      main row, the paper's partial fine-tuning row: the settings of the original fine-tuning script
+      (fine_tune_embedding.py training loop): last 3 of 12 SE(2) layers + MLP head (512, dropout 0.3, 1 hidden
+      layer, LayerNorm, GELU), class weights (sqrt_inverse), lr 5e-5 backbone / 1e-3 head, weight decay 1e-2, 5%
+      warm-up, 100 epochs, evaluation every 5 epochs, patience 15, best balanced accuracy; batch 4 sub-slices x 2
+      accumulation steps (= the original 2-GPU run). Validation = the same 10% reference split, the split cells
+      kept in the sub-slices as unlabelled context (labels -100)
+    params: {mode: subslice_finetune, unfreeze_layers: 3, classifier_type: mlp, classifier_hidden: 512,
+             classifier_dropout: 0.3, classifier_num_layers: 1, use_class_weights: true, class_weight_method: sqrt_inverse,
+             lr: 5.0e-5, classifier_lr: 1.0e-3, weight_decay: 1.0e-2, warmup_steps: 0, max_grad_norm: 1.0, epochs: 100,
+             eval_every: 5, patience: 15, batch_size: 4, grad_accum_steps: 2, selection_metric: bal_acc,
+             cudnn_benchmark: true}
+  partial_finetune_yuling0926_valblock:
+    description: >-
+      partial_finetune_yuling0926 with the validation design of the original script (all of section 6 trains,
+      section 7 validates as its own slice), on setting lymph_s6v7_s19_nounk. Not used
+    params: {mode: subslice_finetune, unfreeze_layers: 3, classifier_type: mlp, classifier_hidden: 512,
+             classifier_dropout: 0.3, classifier_num_layers: 1, use_class_weights: true, class_weight_method: sqrt_inverse,
+             lr: 5.0e-5, classifier_lr: 1.0e-3, weight_decay: 1.0e-2, warmup_steps: 0, max_grad_norm: 1.0, epochs: 100,
+             eval_every: 5, patience: 15, batch_size: 4, grad_accum_steps: 2, selection_metric: bal_acc,
+             cudnn_benchmark: true, validation_source: input_block}
+  head_tuning_yuling0926:
+    description: >-
+      the head-only setting of the original fine-tuning script (backbone weights stay those of the checkpoint,
+      unfreeze 0): its loop with the MLP head, class weights, lr 1e-3, evaluation every 5 epochs, patience 15,
+      balanced accuracy; reference-split validation. Not used
+    params: {mode: subslice_finetune, unfreeze_layers: 0, classifier_type: mlp, classifier_hidden: 512,
+             classifier_dropout: 0.3, classifier_num_layers: 1, use_class_weights: true, class_weight_method: sqrt_inverse,
+             lr: 1.0e-3, classifier_lr: null, weight_decay: 1.0e-2, warmup_steps: 0, max_grad_norm: 1.0, epochs: 100,
+             eval_every: 5, patience: 15, batch_size: 4, grad_accum_steps: 2, selection_metric: bal_acc,
+             cudnn_benchmark: true}
+provenance: >-
+  The original benchmark SToFM code tree: upstream PharMolix/SToFM at commit 2354d57 with edits to get_embeddings.py,
+  model/extraction.py, model/utils.py and preprocessing/, plus the new preprocessing/preprocess_lymph.py and
+  fine_tune_embedding.py (SToFM/fine_tune_embedding.py in this repository is a different version of the latter).
+  The published run unfroze SE(2) layers 9-11, as partial_finetune_yuling0926 does. Paper: arXiv
+  2507.11588 (ICML 2025), App. C.2 and Table A.8. Changes: standard inputs, validation on a reference split only,
+  best weights kept in memory, single GPU, seeds from --seed, verified weights, asserted freezing and coverage,
+  softmax probabilities. Details in docs/methods/SToFM.md.

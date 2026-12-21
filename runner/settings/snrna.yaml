@@ -1,0 +1,99 @@
+# snRNA-seq atlas -> MERFISH settings (cross-platform): leave-one-mouse-out queries and an adult-only atlas.
+#
+# Reference label = atlas cluster `final_cluster_assignment` (84 clusters): the key every published
+# scNucleus_output run used (Tangram, TACCO, RCTD, Seurat, DestVI, cell2location, SingleR, CARD).
+# Evaluation maps predicted atlas clusters to MERFISH classes with label_map.json (identical to the
+# mapping_merged.json of the original RCTD runs, MERFISH class -> [atlas clusters]); query cells whose true
+# MERFISH class is not a key of that map have no atlas counterpart and are listed as reference-absent (as in
+# the evaluation of the published snRNA runs).
+family: snrna
+
+sources:
+  atlas:
+    dataset: snrna_atlas
+    counts: X                               # integer counts (CSC float64 in the file -> CSR int32)
+    section_col: null
+    label_col: final_cluster_assignment
+    spatial: null
+    ref_obs: [dataset, age, tech, orig.ident, final_coarse_types]
+    # Shared genes with the 500-gene MERFISH panel: 432 (plain symbol intersection, as in the published runs).
+    # Three more are present under older symbols; to harmonise them, uncomment (changes every snRNA input):
+    # gene_rename: {Ctgf: Ccn2, Nov: Ccn3, Fam19a4: Tafa4}
+  merfish:
+    dataset: merfish_0718
+    counts: X
+    section_col: Section ID
+    label_col: MERFISH cell type annotation # query truth (MERFISH classes)
+    spatial: obsm/spatial
+    query_obs: [Mouse ID, Axial level]
+
+eval_defaults: &snrna_eval
+  label_map: maps/snrna_to_merfish_mapping_merged.json   # copied into each setting as label_map.json
+  label_map_note: 'keys = MERFISH classes (truth vocabulary); values = atlas clusters (prediction vocabulary). Predictions outside every value list are "unmapped".'
+  reference_absent: truth_not_in_label_map_keys
+
+refs:
+  atlas_all:
+    source: atlas
+    select: {}
+    description: Russ et al. harmonised atlas, all 6 studies (52,623 nuclei, 84 clusters)
+  atlas_sathyamurthy:
+    source: atlas
+    select: {where: {dataset: [Sathyamurthy]}}
+    description: adult-only atlas subset (Sathyamurthy et al. nuclei; D21)
+
+_queries:   # YAML anchors only
+  F3_C: &F3_C {source: merfish, select: {sections: [0503_F3_C]}}
+  F3_T: &F3_T {source: merfish, select: {sections: [0503_F3_T]}}
+  F4_C: &F4_C {source: merfish, select: {sections: [0503_F4_C]}}
+  F4_T: &F4_T {source: merfish, select: {sections: [0503_F4_T]}}
+  F5_C: &F5_C {source: merfish, select: {sections: [0503_F5_C]}}
+  F5_T: &F5_T {source: merfish, select: {sections: [0503_F5_T]}}
+  M4_C: &M4_C {source: merfish, select: {sections: [0503_M4_C]}}
+  M4_T: &M4_T {source: merfish, select: {sections: [0503_M4_T]}}
+  M5_C: &M5_C {source: merfish, select: {sections: [0503_M5_C]}}
+  M5_T: &M5_T {source: merfish, select: {sections: [0503_M5_T]}}
+  # lumbar (L) and sacral (S) sections of batch 0503 (added in the revision so that all 18 sections are queries)
+  F3_L: &F3_L {source: merfish, select: {sections: [0503_F3_L]}}
+  F3_S: &F3_S {source: merfish, select: {sections: [0503_F3_S]}}
+  F4_S: &F4_S {source: merfish, select: {sections: [0503_F4_S]}}
+  F5_L: &F5_L {source: merfish, select: {sections: [0503_F5_L]}}
+  F5_S: &F5_S {source: merfish, select: {sections: [0503_F5_S]}}
+  M4_L: &M4_L {source: merfish, select: {sections: [0503_M4_L]}}
+  M4_S: &M4_S {source: merfish, select: {sections: [0503_M4_S]}}
+  M5_S: &M5_S {source: merfish, select: {sections: [0503_M5_S]}}
+
+settings:
+  snrna_F4C:
+    description: snRNA atlas (all studies) -> MERFISH 0503_F4_C (reported scNucleus_output configuration)
+    ref: atlas_all
+    query: *F4_C
+    eval: *snrna_eval
+    reported_outputs:
+      - Project/*/scNucleus_output/merged_pred.csv
+  snrnaadult_F4C:
+    description: adult-only atlas (Sathyamurthy nuclei) -> MERFISH 0503_F4_C (D21 sensitivity)
+    ref: atlas_sathyamurthy
+    query: *F4_C
+    eval: *snrna_eval
+  # leave-one-mouse-out queries; the atlas contains none of these mice, so the reference is the
+  # same file for all of them. NB: snrna_lomo_F4_C has exactly the inputs of snrna_F4C.
+  snrna_lomo_F3_C: {ref: atlas_all, query: *F3_C, eval: *snrna_eval, description: 'snRNA atlas -> MERFISH 0503_F3_C'}
+  snrna_lomo_F3_T: {ref: atlas_all, query: *F3_T, eval: *snrna_eval, description: 'snRNA atlas -> MERFISH 0503_F3_T'}
+  snrna_lomo_F4_C: {ref: atlas_all, query: *F4_C, eval: *snrna_eval, description: 'snRNA atlas -> MERFISH 0503_F4_C (identical inputs to snrna_F4C)'}
+  snrna_lomo_F4_T: {ref: atlas_all, query: *F4_T, eval: *snrna_eval, description: 'snRNA atlas -> MERFISH 0503_F4_T'}
+  snrna_lomo_F5_C: {ref: atlas_all, query: *F5_C, eval: *snrna_eval, description: 'snRNA atlas -> MERFISH 0503_F5_C'}
+  snrna_lomo_F5_T: {ref: atlas_all, query: *F5_T, eval: *snrna_eval, description: 'snRNA atlas -> MERFISH 0503_F5_T'}
+  snrna_lomo_M4_C: {ref: atlas_all, query: *M4_C, eval: *snrna_eval, description: 'snRNA atlas -> MERFISH 0503_M4_C'}
+  snrna_lomo_M4_T: {ref: atlas_all, query: *M4_T, eval: *snrna_eval, description: 'snRNA atlas -> MERFISH 0503_M4_T'}
+  snrna_lomo_M5_C: {ref: atlas_all, query: *M5_C, eval: *snrna_eval, description: 'snRNA atlas -> MERFISH 0503_M5_C'}
+  snrna_lomo_M5_T: {ref: atlas_all, query: *M5_T, eval: *snrna_eval, description: 'snRNA atlas -> MERFISH 0503_M5_T'}
+  # ---- the 8 lumbar/sacral batch-0503 sections (added in the revision): atlas -> every section ----
+  snrna_ls_F3_L: {ref: atlas_all, query: *F3_L, eval: *snrna_eval, description: 'snRNA atlas -> MERFISH 0503_F3_L (lumbar)'}
+  snrna_ls_F3_S: {ref: atlas_all, query: *F3_S, eval: *snrna_eval, description: 'snRNA atlas -> MERFISH 0503_F3_S (sacral)'}
+  snrna_ls_F4_S: {ref: atlas_all, query: *F4_S, eval: *snrna_eval, description: 'snRNA atlas -> MERFISH 0503_F4_S (sacral)'}
+  snrna_ls_F5_L: {ref: atlas_all, query: *F5_L, eval: *snrna_eval, description: 'snRNA atlas -> MERFISH 0503_F5_L (lumbar)'}
+  snrna_ls_F5_S: {ref: atlas_all, query: *F5_S, eval: *snrna_eval, description: 'snRNA atlas -> MERFISH 0503_F5_S (sacral)'}
+  snrna_ls_M4_L: {ref: atlas_all, query: *M4_L, eval: *snrna_eval, description: 'snRNA atlas -> MERFISH 0503_M4_L (lumbar)'}
+  snrna_ls_M4_S: {ref: atlas_all, query: *M4_S, eval: *snrna_eval, description: 'snRNA atlas -> MERFISH 0503_M4_S (sacral)'}
+  snrna_ls_M5_S: {ref: atlas_all, query: *M5_S, eval: *snrna_eval, description: 'snRNA atlas -> MERFISH 0503_M5_S (sacral)'}

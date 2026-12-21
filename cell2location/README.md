@@ -10,8 +10,8 @@ The core logic is split into two stages:
 ## Files
 - `run_cell2l_sweep.sh`: orchestrates the ordered reference-size sweep for one held-out section.
 - `cell2l_pipeline.py`: main benchmark pipeline, including training, mapping, H5AD export, and metric computation.
-- `run_cell2loc_merfish.py`: earlier single-configuration script; useful for inspection, but `cell2l_pipeline.py` is the reproducible entry point used by the sweep.
-- `inspect.ipynb`, `plot.ipynb`: exploratory notebooks.
+- `run_cell2loc_merfish.py`: earlier single-configuration script; useful for inspection, but `cell2l_pipeline.py` is the reproducible entry point used by the sweep (not included in this repository).
+- `inspect.ipynb`, `plot.ipynb`: exploratory notebooks (not included in this repository).
 
 ## Inputs
 The scripts assume a MERFISH `.h5ad` with at least:

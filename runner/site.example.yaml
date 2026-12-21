@@ -1,0 +1,68 @@
+# Machine settings for the runner. Copy this file to runner/site.yaml (or pass --site FILE, or set
+# RUNNER_SITE=FILE) and replace every /path/to/... with a path on your machine. Nothing else in the
+# runner is machine-specific.
+#
+# Placeholders: ${key.sub} refers to another key in this file, ${env:VAR} to an environment variable,
+# ${runner_root} to the runner/ folder and ${user} to the current user name.
+site_name: my-server
+work_root: /path/to/benchmark_work          # holds the exported inputs, the run folders and the code store
+
+paths:
+  inputs_root: ${work_root}/inputs          # standard inputs written by inputs/export_inputs.py
+  reruns_root: ${work_root}/runs            # one folder per setting / method / variant / seed
+  reruns_smoke_root: ${work_root}/runs_smoke
+  truth_root: ${work_root}/truth            # true labels, kept apart from the inputs; only the scoring step reads them
+  code_store_root: ${work_root}/code_store  # copies of the exact code each run used
+
+conda_exe: /path/to/miniconda3/bin/conda    # output of `which conda`; jobs start with `conda run -p <env>`
+rscript: /usr/bin/Rscript                   # R 4.5 for BANKSY, RCTD, Seurat, SingleR
+
+# Folders that hold the conda environments named in methods/*.yaml. Build the environments from the
+# files in runner/envs/ (see docs/installation.md). One folder for all three is fine.
+env_roots:
+  producer_envs: /path/to/conda/envs        # Tangram, TACCO, CARD, scGPT, Nicheformer, SToFM
+  rebuilt_envs: /path/to/conda/envs         # DestVI/scANVI, GraphST, SpaGCN, Spatial-ID, cell2location, SPOTlight, ...
+  extra_envs: /path/to/conda/envs
+
+# R package libraries exported as R_LIBS_USER for the R methods.
+r_libs:
+  r45: /path/to/R/library/4.5               # BANKSY, RCTD, Seurat, SingleR (system R 4.5)
+  r44: /path/to/R/library/4.4               # CARD (R 4.4)
+  r43: /path/to/R/library/4.3
+
+# Source datasets. Only inputs/export_inputs.py reads them; the runner refuses any job whose code or
+# parameters point at them, so a method never sees the true labels.
+datasets:
+  merfish_0718: /path/to/MERFISH_spinal_cord_resolved_0718.h5ad
+  snrna_atlas: /path/to/obj_integrated_sc_nucleus.h5ad
+  kidney_snrna_pooled: /path/to/Kidney/snRNA_cleaned.h5ad
+  kidney_xenium_dir: /path/to/Kidney/Xenium
+  lymph_openst_3d: /path/to/GSE251926_metastatic_lymph_node_3d.h5ad
+  axolotl_development: /path/to/Development.h5ad
+  axolotl_regeneration_5dpi: /path/to/5DPIs.h5ad
+
+# Code and checkpoints of the foundation models (read-only).
+repos:
+  nicheformer: /path/to/nicheformer
+  scgpt: /path/to/scGPT
+  stofm: /path/to/SToFM
+  sccello: /path/to/scCello
+  sccello_reported: /path/to/scCello        # the scCello code version used in the paper (see methods/scCello.yaml)
+  scgpt_model_dir: /path/to/scGPT_model/scGPT_human   # whole-human checkpoint: best_model.pt, vocab.json, args.json
+  graphst_repo: /path/to/GraphST                       # GraphST source tree used in the paper (methods/GraphST.yaml)
+  graphst_code: /path/to/GraphST/build/lib             # its installed build, imported by the adapter
+  spatialid_code: /path/to/SpatialID                   # Spatial-ID source tree used in the paper (methods/SpatialID.yaml)
+  spatialid_trainer_pyc: /path/to/SpatialID/cell_type_annotation_model.pyc   # compiled trainer shipped with that tree
+
+gpus: [0]                    # GPUs a job list may use
+default_gpu: 0               # GPU for a single job without --gpu
+default_threads: 16          # --threads when neither the command line, the job list nor the method file sets it
+poll_interval_s: 1.0         # how often the runner samples memory and GPU use
+default_job_mem_gb: 16       # RAM assumed for a method whose file gives no resources.mem_gb
+numba_cache_dir: /tmp/numba_cache_${user}   # NUMBA_CACHE_DIR for every job (null: one per run, inside the run folder)
+timing: {max_load: null, require_pinned_cpus: true}   # when runtime.json marks a run as a clean timing run
+
+# Per-machine changes to a method file, merged over methods/<name>.yaml. Example:
+#   method_overrides:
+#     DestVI: {env: /opt/conda/envs/DestVI}
+method_overrides: {}
