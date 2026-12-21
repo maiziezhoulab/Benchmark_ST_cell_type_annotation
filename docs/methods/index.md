@@ -1,4 +1,4 @@
-# Tool index
+# Methods
 
 One row per method in the benchmark. Each method has one adapter in `runner/adapters/`, one method file in
 `runner/methods/` and a page in this folder; the original scripts of the published runs are in the folder named in
@@ -23,7 +23,7 @@ the last-but-one column.
 | [Spatial-ID](SpatialID.md) | reference-based | native label (stage-2 classifier) | Yes | Python / `spatialid` | yes | yes (10: 2024, 1-4, 10-14) | `default`; `compiled_trainer` (sensitivity); `spatial_mode` none or permuted, `official_trainer` (spatial analysis) | `spatialid.py`, `SpatialID.yaml`, `Spatial-ID/` | SpatialID 1.0.4 (STOmics/SpatialID 8cda5b2) with the original scripts' edits |
 | [SPOTlight](SPOTlight.md) | reference-based | argmax of proportions | No | R / `spotlight_bioc` | no | yes (10) | `top100_markers` (gene panels), `default` (whole transcriptome) | `spotlight.R`, `SPOTlight.yaml`, `SPOTlight/` | MarcElosua/SPOTlight 1.12.2 |
 | [STdeconvolve](STdeconvolve.md) | reference-free topics | topics, unlabelled (argmax topic) | No | R / `STdeconvolve` | no | yes (10 seeds, 5 distinct fits) | `default`, `kpool` | `stdeconvolve.R`, `STdeconvolve.yaml`, `STdeconvolve/` | JEFworks-Lab/STdeconvolve 1.3.2 |
-| [SToFM](SToFM.md) | reference-based (foundation model) | argmax of classifier scores | Yes | Python / `SToFM` (+ pinned overlay) | yes | yes (10) | `head_tuning`, `partial_finetune_yuling0926`; `head_tuning_valblock` (sensitivity); `spatial_mode` permuted (spatial analysis) | `stofm.py`, `SToFM.yaml`, `SToFM/` | PharMolix/SToFM at 2354d57 with the original scripts' edits |
+| [SToFM](SToFM.md) | reference-based (foundation model) | argmax of classifier scores | Yes | Python / `SToFM` (+ pinned overlay) | yes | yes (10: head tuning 0, 5-9, 15-18; partial fine-tuning 0-9) | `head_tuning`, `partial_finetune_yuling0926`; `head_tuning_valblock` (sensitivity); `spatial_mode` permuted (spatial analysis) | `stofm.py`, `SToFM.yaml`, `SToFM/` | PharMolix/SToFM at 2354d57 with the original scripts' edits |
 | [TACCO](TACCO.md) | reference-based | argmax of scores | No | Python / `TACCO_env` | no | no (one run per section) | `default` | `tacco.py`, `TACCO.yaml`, `TACCO/` | simonwm/tacco 0.4.0.post1 |
 | [Tangram](Tangram.md) | reference-based | mapping weights aggregated by type, argmax | No | Python / `loki_env` | yes | yes (10; kidney: one run per section) | `default`; `hvg_on_counts` (sensitivity) | `tangram.py`, `Tangram.yaml`, `Tangram/` | broadinstitute/Tangram, tangram_sc 1.0.4 |
 
@@ -34,7 +34,7 @@ output into `pred.csv`: the argmax of proportions, abundances or classifier scor
 reference type and then the argmax; the method's own label; or, for the three reference-free methods, cluster or
 topic IDs that are scored with clustering and structure-aware metrics. Env names are the conda environments named in
 the method files (under `env_roots` in `site.yaml`); the R methods without a conda env use the `rscript` and R
-library set in `site.yaml`. Seeds are those of the paper's main runs; sensitivity rows often use fewer. "Variants
+library set in `site.yaml`. Seeds are those of the paper's main runs; sensitivity runs often use fewer. "Variants
 run" names the method-file variants that were run for the revision, with their role: the variants marked main, or
 with no role, make the figures of the paper; the sensitivity, spatial-analysis and upper-bound variants are
 additional runs that the paper's figures do not show. Each page lists every variant, including the ones that were

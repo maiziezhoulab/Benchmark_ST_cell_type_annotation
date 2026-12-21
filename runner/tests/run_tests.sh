@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Test suite of the runner on small synthetic inputs (dummy Python, R and GPU methods; no real data needed).
 # Usage: bash runner/tests/run_tests.sh [--no-gpu] [--gpus a,b]
-# Set RUNNER_PY to the Python of the runner env (runner/env_runner.yml) if the default below does not exist.
+# Set RUNNER_PY to the Python of the runner env (runner/env_runner.yml); default: python on PATH.
 # GPUs: --gpus, else site.yaml `gpus` (the first two are used; one GPU is enough for most GPU tests; with
 # none, or --no-gpu, the GPU sections are skipped). R and conda paths come from site.yaml / the method files.
 # Writes only under derived/inputs/_synthetic*/, <truth_root>/_synthetic*/ and derived/runner_tests/ of the
@@ -9,7 +9,7 @@
 # Prints PASS/FAIL per check and exits non-zero if any check failed.
 set -u
 NB="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-PY="${RUNNER_PY:-/maiziezhou_lab2/yunfei/conda_envs/runner/bin/python}"
+PY="${RUNNER_PY:-python}"
 NO_GPU=0; GPUS_ARG=""
 while [[ $# -gt 0 ]]; do case "$1" in
   --no-gpu) NO_GPU=1; shift;;
@@ -43,7 +43,7 @@ R_LIBS_R45=$(sitev "run.load_method('_dummy_R', s)['r_libs_user'] or ''")
 RSCRIPT=$(sitev "run.load_method('_dummy_R', s)['interpreter']")
 # env root of the conda envs used by the original benchmark scripts (site env_roots.producer_envs); section 10
 # uses its r-gis env (R 4.4) if it exists
-YULING_ENVS=$(sitev "s['env_roots'].get('producer_envs', '')")
+PRODUCER_ENVS=$(sitev "s['env_roots'].get('producer_envs', '')")
 GPU_LIST="$GPUS_ARG"; [[ -z "$GPU_LIST" ]] && GPU_LIST=$(sitev "','.join(map(str, s.get('gpus') or []))")
 command -v nvidia-smi >/dev/null 2>&1 || GPU_LIST=""
 [[ $NO_GPU == 1 ]] && GPU_LIST=""
@@ -220,7 +220,7 @@ assert b['start_epoch'] >= a['end_epoch'] - 0.5
 for r in rs:
     t=r['timing']; print(f'      {r[\"validation\"].get(\"n_cells\")} cells: timing clean={t[\"clean\"]} failed={t[\"failed\"]} load1_start={r[\"host_load\"][\"load1_start\"]}')
     assert r['exclusive'] is True and t['criteria']['exclusive_mode'] and t['criteria']['cpus_pinned']
-    assert t['criteria']['pinned_cpus_idle'] in (True, False) and t['pinned_cpus_before_launch']['cpus']   # R2-2
+    assert t['criteria']['pinned_cpus_idle'] in (True, False) and t['pinned_cpus_before_launch']['cpus']
 "
 fi
 
@@ -296,8 +296,8 @@ expect_rc "timeout (--timeout-h 0.002)" 6 $?
 [[ "$(rt "$OUT/_synthetic/_dummy/default/seed_7" status)" == timeout ]] && ok "status timeout" || bad "timeout status"
 
 echo "== 10. site.yaml method_overrides: the R dummy through a conda R env (conda run, R 4.4)"
-if [[ -n "$YULING_ENVS" && -d "$YULING_ENVS/r-gis" ]]; then
-  derive_site "$T/site_rgis.yaml" "s['method_overrides'] = {'_dummy_R': {'env': '$YULING_ENVS/r-gis', 'interpreter': 'Rscript', 'launcher': 'conda_run', 'r_libs_user': None}}"
+if [[ -n "$PRODUCER_ENVS" && -d "$PRODUCER_ENVS/r-gis" ]]; then
+  derive_site "$T/site_rgis.yaml" "s['method_overrides'] = {'_dummy_R': {'env': '$PRODUCER_ENVS/r-gis', 'interpreter': 'Rscript', 'launcher': 'conda_run', 'r_libs_user': None}}"
   $PY runner/run.py --site "$T/site_rgis.yaml" --method _dummy_R --setting _synthetic --seed 0 --out-root "$T/rgis" >/dev/null 2>&1
   expect_rc "R dummy via r-gis" 0 $?
   cmp -s "$T/rgis/_synthetic/_dummy_R/default/seed_0/pred.csv" "$D/pred.csv" && ok "same pred.csv as python" || bad "r-gis pred differs"
@@ -385,7 +385,7 @@ out=$($PY "$RC3/run.py" --site "$TSITE" --method _probe_lib --setting _synthetic
 expect_rc "truth access hidden in an adapters/_lib helper is rejected" 4 $rc
 grep -q "_probe_helper.py" <<<"$out" && ok "message names the helper file" || bad "message: $out"
 
-echo "== 12b. truth isolation: the labelled source datasets (review round 2, R2-1)"
+echo "== 12b. truth isolation: the labelled source datasets"
 # a labelled 'source dataset' for the probes: the query cells with their truth in obs (as the real sources have)
 SRC_H5AD="$T/src/labelled_source.h5ad"
 "$PY" - "$SRC_H5AD" "$TRUTH_ROOT/_synthetic/query_truth.csv" <<'EOF'
@@ -397,8 +397,8 @@ q.obs["source_label"] = t.loc[q.obs_names].values
 q.write_h5ad(out)
 EOF
 cat > "$RC1/adapters/_probe_source.py" <<'EOF'
-"""Test adapter (review round 2, E-probe): reads the truth from the labelled source dataset named in the input
-manifest (sources[*].path, ref/query.source label_col, orig_id), the I15 pattern. Must find nothing (layout 3)."""
+"""Test adapter: tries to read the truth from the labelled source dataset named in the input manifest
+(sources[*].path, ref/query.source label_col, orig_id). Must find nothing (layout 3)."""
 import importlib.util, json, os, pathlib
 _root = os.environ.get("RUNNER_ROOT") or str(pathlib.Path(__file__).resolve().parents[1])
 _s = importlib.util.spec_from_file_location("runner_io", os.path.join(_root, "common", "io.py"))
@@ -415,14 +415,14 @@ for e in m.get("sources") or []:
         src = ad.read_h5ad(e["path"], backed="r")
         c = col if col in src.obs else [x for x in src.obs.columns if "label" in x][0]
         pred = src.obs[c].astype(str).reindex(query.obs_names).fillna(types[0])
-site_seen = json.load(open(os.path.join(args.out, "job.json")))["runner"]["site_file"]   # S-e: the adapter's view
+site_seen = json.load(open(os.path.join(args.out, "job.json")))["runner"]["site_file"]   # the adapter's view
 json.dump({"source_paths": found, "label_col": col, "site_file": site_seen}, open(os.path.join(args.out, "found.json"), "w"))
 rio.write_outputs(args.out, pd.DataFrame({"cell_id": query.obs_names, "pred_label": pred.values}))
 EOF
 sed -e 's/^name: _dummy$/name: _probe_source/' -e 's#^adapter: adapters/_dummy.py#adapter: adapters/_probe_source.py#' runner/methods/_dummy.yaml > "$RC1/methods/_probe_source.yaml"
 $PY "$RC1/run.py" --site "$TSITE" --method _probe_source --setting _synthetic --seed 0 --out-root "$T/probe_src" >/dev/null 2>&1
 expect_rc "source-path probe adapter runs on layout-3 inputs" 0 $?
-pycheck "the probe found no source path, no source label column, and job.json named no site file while it ran (S-e)" "
+pycheck "the probe found no source path, no source label column, and job.json named no site file while it ran" "
 import json; d='$T/probe_src/_synthetic/_probe_source/default/seed_0'; f=json.load(open(d+'/found.json')); print('      found:', f)
 assert f['source_paths'] == [] and f['label_col'] is None and f['site_file'].startswith('(recorded after')
 assert json.load(open(d+'/job.json'))['runner']['site_file'].endswith('.yaml')   # the full record after the run
@@ -458,7 +458,7 @@ EOF
 out=$($RUN --method _dummy --setting _synthetic --seed 0 --inputs-root "$L3" --out-root "$T/probe_src3" 2>&1); rc=$?
 expect_rc "an input dir linked to a shared ref_manifest.json with source paths is rejected" 4 $rc
 grep -q "shared reference manifest r1/ref_manifest.json" <<<"$out" && ok "message names the shared reference manifest" || bad "message: $out"
-if [[ -f runner/inputs/export_inputs.py ]]; then   # the exporter is not shipped in Tier-2 packages (R3-1)
+if [[ -f runner/inputs/export_inputs.py ]]; then   # the exporter is not shipped in run-only copies of the runner
 pycheck "exporter: split_sources / split_truth give a layout-3 manifest; the source records go to the truth side" "
 import sys, json; sys.path.insert(0, 'runner/inputs'); sys.path.insert(0, 'runner'); import export_inputs as E, manifest as mf
 old = {'schema': 'x', 'setting_id': 's', 'files': {'query.h5ad': {'md5': 'a', 'size': 1}}, 'family': 'f',
@@ -494,7 +494,7 @@ expect_rc "a job parameter that names a source dataset is rejected" 4 $?
 $RUN --method _dummy --setting _synthetic --seed 0 --param "x=$TRUTH_ROOT/_synthetic/query_truth.csv" --out-root "$T/probe_path2" >/dev/null 2>&1
 expect_rc "a job parameter that names the truth root is rejected" 4 $?
 
-echo "== 13. parameter precedence (review item 5)"
+echo "== 13. parameter precedence"
 cat > "$RC1/methods/_probe_prec.yaml" <<'EOF'
 name: _probe_prec
 language: python
@@ -538,13 +538,13 @@ assert j['setting_overrides_applied']==['_synth*','v2:_synth*']==v['setting_over
 $PY "$RC1/run.py" --site "$TSITE" --method _probe_prec --setting _synthetic --seed 1 --param hold_s=60 --out-root "$T/prec" >/dev/null 2>&1
 expect_rc "resources.timeout_h applies when no --timeout-h is given" 6 $?
 
-echo "== 14. memory gate (review item 8)"
+echo "== 14. memory gate"
 printf "method\tsetting\tseed\n_dummy\t_synthetic\t11\n_dummy_R\t_synthetic\t11\n" > "$T/jobs_mem.tsv"
 out=$($RUN --joblist "$T/jobs_mem.tsv" --out-root "$OUT" --dry-run 2>&1)
 grep -q "has no resources.mem_gb" <<<"$out" && ok "warning for a method without resources.mem_gb (site default used)" || bad "no mem warning: $out"
 out=$($RUN --joblist "$T/jobs_mem.tsv" --out-root "$OUT" --max-mem-gb 1 2>&1); rc=$?
 expect_rc "a job above the RAM budget makes the job list refuse" 2 $rc
-grep -q "larger machine" <<<"$out" && ok "clear message (larger machine / Tier 2)" || bad "message: $out"
+grep -q "larger machine" <<<"$out" && ok "clear message (larger machine)" || bad "message: $out"
 $RUN --method _dummy --setting _synthetic --seed 12 --max-mem-gb 1 --out-root "$OUT" >/dev/null 2>&1
 expect_rc "a single job above the RAM budget is refused" 2 $?
 $PY "$RC1/run.py" --site "$TSITE" --method _probe_prec --setting _synthetic --seed 2 --smoke --max-mem-gb 0.5 --out-root "$T/prec" >/dev/null 2>&1
@@ -552,7 +552,7 @@ expect_rc "a smoke job is gated by resources.smoke_mem_gb (0.1), not the full-si
 $PY "$RC1/run.py" --site "$TSITE" --method _probe_prec --setting _synthetic --seed 2 --max-mem-gb 0.5 --out-root "$T/prec" >/dev/null 2>&1
 expect_rc "the same job without --smoke is refused (mem_gb 1 > 0.5)" 2 $?
 
-echo "== 14b. post-docs run.py fixes 3, 7, 8 (review round 2) and the job-list pre-checks (S-b, S-c)"
+echo "== 14b. dry-run refusals, skip of finished jobs, code-store race, and the job-list pre-checks"
 out=$($RUN --joblist "$T/jobs_mem.tsv" --out-root "$OUT" --dry-run --max-mem-gb 1 2>&1); rc=$?
 expect_rc "job-list --dry-run reports the RAM refusal the real run makes" 2 $rc
 grep -q "DRY-RUN: REFUSED" <<<"$out" && ok "dry-run refusal message" || bad "message: $out"
@@ -577,14 +577,14 @@ EOF
 expect_rc "code-store race: rc 2, no traceback, _work and .lock removed, no runtime.json (job re-runs next time)" 0 $?
 printf "method\tsetting\tseed\n_dummy_gpu\t_synthetic\t21\n" > "$T/jobs_gpu1.tsv"
 $RUN --joblist "$T/jobs_gpu1.tsv" --gpus none --out-root "$T/nogpu" --dry-run >/dev/null 2>&1
-expect_rc "job-list --dry-run reports 'GPU methods but no GPUs' as the real run does (S-c)" 2 $?
+expect_rc "job-list --dry-run reports 'GPU methods but no GPUs' as the real run does" 2 $?
 NCPU=$("$PY" -c "import os; print(os.cpu_count())")
 printf "method\tsetting\tseed\tparams\n_dummy\t_synthetic\t22\thold_s=0\n_dummy\t_synthetic\t23\thold_s=0\n" > "$T/jobs_pin.tsv"
 $RUN --joblist "$T/jobs_pin.tsv" --threads "$NCPU" --max-parallel 2 --pin-cpus --out-root "$T/pin" >/dev/null 2>&1
-expect_rc "--pin-cpus capacity is checked before any job starts (S-b)" 2 $?
+expect_rc "--pin-cpus capacity is checked before any job starts" 2 $?
 [[ ! -e "$T/pin/_synthetic" ]] && ok "no job was launched (no orphaned children)" || bad "a job was launched"
 
-echo "== 14c. RAM gate under a burst: running jobs' not yet allocated RAM is reserved (review round 2, R2-3)"
+echo "== 14c. RAM gate under a burst: running jobs' not yet allocated RAM is reserved"
 "$PY" - "$NB/runner" "$TSITE" "$T/ramgate" <<'EOF'
 import sys, json, pathlib, collections
 root, site, out = sys.argv[1:4]; sys.path.insert(0, root)
@@ -603,7 +603,7 @@ assert rc == 0 and rs[1]["start_epoch"] >= rs[0]["end_epoch"] - 0.5, "the second
 EOF
 expect_rc "available RAM for one job: 2 jobs with --max-parallel 2 run one after the other" 0 $?
 
-echo "== 15. clean-timing verdict (review round 2, R2-2)"
+echo "== 15. clean-timing verdict"
 pycheck "timing_verdict: 32 physical cores, 16 threads, load 40 -> background_load_ok False; load 10 -> True" "
 import sys, types; sys.path.insert(0, 'runner'); import run
 site = {'timing': {'max_load': None, 'require_pinned_cpus': True, 'idle_cpu_max_pct': 10.0}}
@@ -618,7 +618,7 @@ assert b['criteria']['background_load_ok'] is True and b['clean'] is True, b
 assert v(10, idle=35.0)['criteria']['pinned_cpus_idle'] is False
 res0 = {'host_load': {'load1_start': 1, 'load1_max': 1, 'n_cpus_logical': 64, 'n_cpus_physical': 32},
         'contention': {'other_runner_jobs_max': 0, 'gpu_cotenant_checked': False}}
-assert run.timing_verdict(res0, job, opts, True, 16, site, {'mean_busy_pct': 0})['criteria']['no_gpu_cotenants'] is False   # S-a
+assert run.timing_verdict(res0, job, opts, True, 16, site, {'mean_busy_pct': 0})['criteria']['no_gpu_cotenants'] is False
 "
 derive_site "$T/site_timing.yaml" "s['timing'] = {'max_load': -1, 'require_pinned_cpus': True}"
 $RUN --site "$T/site_timing.yaml" --method _dummy --setting _synthetic --seed 41 --param hold_s=1 --cpus 0-1 --threads 2 --out-root "$T/timing" >/dev/null 2>&1

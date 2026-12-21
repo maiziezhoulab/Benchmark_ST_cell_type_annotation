@@ -41,7 +41,7 @@ refs:
   kidney_pooled:
     source: kidney_snrna
     select: {}
-    description: GSE139107 snRNA-seq, all 6 time points pooled (D5)
+    description: GSE139107 snRNA-seq, all 6 time points pooled
 
 defaults:
   ref: kidney_pooled

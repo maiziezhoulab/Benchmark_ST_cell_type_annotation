@@ -50,7 +50,7 @@ Per-setting overrides:
 | Settings | Change | Why |
 |---|---|---|
 | `lymph_*` | `exclude_genes_regex: ^(RPL\|RPS\|MT-)` | the vignette filter written for human symbols (469 lymph-node genes match, including 11 `RPS6K*` kinase genes that are not ribosomal) |
-| `kidney_*` | trained on the 26 raw snRNA labels (`source_label_key: name`), argmax recoded to the 20 reference types with the kidney label map; size factors, HVGs and markers on the full 27,133-gene reference, then restricted to the genes shared with the query; zero-count query cells left out and written `unassigned` (there are none); no ribosomal/mitochondrial filter | the original kidney procedure; with it the runner reproduces the published Hour4L run exactly (with the vignette filter, 98.4% of labels) |
+| `kidney_*` | trained on the 26 raw snRNA labels (`source_label_key: name`), argmax recoded to the 20 reference types with the kidney label map; size factors, HVGs and markers on the full 27,133-gene reference, then restricted to the genes shared with the query; zero-count query cells left out and written `unassigned` (there are none); no ribosomal/mitochondrial filter | the original kidney procedure; with it the runner reproduces the published Hour4L run exactly |
 
 On the kidney `probs.csv` sums the raw proportions into the 20 types (TAL = MTAL + CTAL1 + CTAL2, and so on),
 so its argmax can differ from `pred.csv` (2.3% of Hour4L cells). `native.csv` holds both rules.

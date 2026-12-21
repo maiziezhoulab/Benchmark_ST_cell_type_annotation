@@ -73,7 +73,7 @@ def train_bs_fallback(step, model, kw, rebuild, reseed):
         rec["failed_batch_sizes"].append(rec["used"])
         rec["failed_attempts_s"] = round(rec["failed_attempts_s"] + time.time() - t, 1)
         rio.log(f"{step}.train: batch_size={rec['used']} hit a size-1 minibatch ({err}); seeds reset, model rebuilt, "
-                f"retrying with batch_size={nxt} (F4)")
+                f"retrying with batch_size={nxt}")
         model = None
         reseed()
         model = rebuild()
@@ -81,7 +81,7 @@ def train_bs_fallback(step, model, kw, rebuild, reseed):
         t = time.time()
         try:
             model.train(**dict(kw, batch_size=nxt))
-            rio.log(f"{step}.train: trained with batch_size={nxt} (F4 fallback)")
+            rio.log(f"{step}.train: trained with batch_size={nxt} (batch-size fallback)")
             return model, rec
         except ValueError as e:
             if BN_ONE_CELL not in str(e):

@@ -38,7 +38,7 @@ The other steps use Seurat defaults: `FindVariableFeatures` (vst, 2,000 genes), 
 |---|---|---|
 | `default` | as above | main |
 | `shared_genes` | reference and query restricted to the shared genes first | not used |
-| `kfilter200` | `k.filter = 200`, the Seurat 4.x default | not used; agrees 98.2% with the published kidney labels (see below) |
+| `kfilter200` | `k.filter = 200`, the Seurat 4.x default | not used |
 
 ### Seeds
 
@@ -80,7 +80,7 @@ kidney script processes the reference first; the order does not matter because e
 |---|---|---|
 | Counts read from CSV and cast to integer; for the lymph-node and axolotl data the CSVs held normalised values, so the cast truncated them | raw integer counts from the standard inputs | Seurat normalises counts itself. For MERFISH and the kidney the CSVs held raw counts and the inputs are identical |
 | `dims = 1:30` in the code | `dims: 30` in the method file | parameters live in the method file; same value |
-| `k.filter` left at the installed Seurat's default | `k.filter` set explicitly, default "NA" (the Seurat 5 default) | the default changed in Seurat 5.0.0. The published MERFISH labels match the Seurat 5 default 100%. The published kidney labels match `k.filter = 200` 98.2% and the Seurat 5 default 87.4% (variant `kfilter200`) |
+| `k.filter` left at the installed Seurat's default | `k.filter` set explicitly, default "NA" (the Seurat 5 default) | the default changed in Seurat 5.0.0; variant `kfilter200` sets the Seurat 4.x value |
 | `write.csv(predictions)` | `pred.csv`, `probs.csv`, `native.csv`; score columns mapped back to the original type names | one output contract for all methods |
 | runtime and memory profiling, one process per series | removed; one setting per process | the runner measures wall time and peak memory |
 | BLAS threads set to 1 in the kidney script only | BLAS threads = `--threads` | resources only; results do not depend on it |

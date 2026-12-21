@@ -25,15 +25,15 @@ Rule:
 Outputs (written once; an existing output must regenerate byte-identically, else STOP):
   <out>/kstar.tsv          one row per setting: the 8 mean perplexities, K*, the seeds' own K, the seeds to rerun, corpus size
   <out>/kstar_runs.tsv     one row per run: own K, K_chosen, the 8 recorded perplexities, versions.json sha256 (audit)
-  <list>                   the kpool job list (runner job-list format, after '#' header lines; see --list below)
-  <lists-md5>              one APPENDED dated line: "<md5>  r10sel_stdeconvolve_kpool.tsv  (<n> rows)  appended <date> by ..."
-  <selections-md5>         md5sum-format lines of kstar.tsv and kstar_runs.tsv (paths relative to --nb) after a dated '#' line
---nb is the folder that holds runner/ (default: two levels above this file); the run dirs are read below it.
+  <list>                   the kpool job list (runner job-list format, after '#' header lines)
+  <list folder>/LISTS.md5  one APPENDED dated line: "<md5>  stdeconvolve_kpool.tsv  (<n> rows)  appended <date> by ..."
+  <list folder>/SELECTIONS.md5  md5sum-format lines of kstar.tsv and kstar_runs.tsv (paths relative to --nb) after a
+                           dated '#' line
+--nb is the folder that holds runner/ (default: two levels above this file); the run dirs are read below it, and --out
+must lie below it (SELECTIONS.md5 records paths relative to it).
 
 Usage (from the folder that holds runner/):
-  python runner/tools/select_k_pooled.py [--check]
-    defaults: --out derived/reruns_r10sel/selection/STdeconvolve_kpool
-              --list derived/reruns/_tier1/wave7_r10sel/r10sel_stdeconvolve_kpool.tsv (+ LISTS.md5, SELECTIONS.md5 beside it)
+  python runner/tools/select_k_pooled.py --out <folder> --list <folder>/stdeconvolve_kpool.tsv [--check | --dry]
   --check: recompute and compare with the files on disk (exit 1 on a difference); writes nothing.
   --dry:   compute and print the summary (counts only); writes nothing.
 """
@@ -56,11 +56,8 @@ SETTINGS = (["lymph_s6_s19_nounk", "kidney_ShamL", "kidney_Hour4L", "kidney_Hour
             + [f"merfish_lomo_{q}" for q in MERF if q != "F4_C"])
 READ_FILES = ("runtime.json", "job.json", "versions.json")   # the only files opened in a run dir
 TIE_REL = 1e-12
-LIST_NAME = "r10sel_stdeconvolve_kpool"
-LIST_OPTS = "--gpus none --max-parallel 3 --max-mem-gb 40"   # run.py options of the job list (+ --out-root <nb>/derived/reruns_r10sel)
-# PY and AMD appear only in the '#' header lines of the generated job list (the launch command and the rule's source)
-PY = "/maiziezhou_lab2/yunfei/conda_envs/runner/bin/python"
-AMD = "revision_points/_prereg/R10SEL_amendment_signed_20261016.md"
+LIST_NAME = "stdeconvolve_kpool"
+LIST_OPTS = "--gpus none --max-parallel 3 --max-mem-gb 40"   # run.py options of the job list (+ --out-root <output root>)
 
 
 class Stop(Exception):
@@ -146,7 +143,7 @@ def kstar_text(res, nb):
                "n_corpus_genes", "n_corpus_pixels", "n_k_chosen_eq_own_k", "runs", "rule", "tool_sha256"])
     rule = ("K* = argmin over K in 2-9 of the arithmetic mean of the 10 seeds' recorded perplexities (versions.json "
             "perplexities); ties within 1e-12 x the larger mean -> lower K; own K = argmin of a run's own 8 perplexities "
-            "(K_chosen not used); Amendment R10SEL §3")
+            "(K_chosen not used)")
     lines = ["\t".join(cols)]
     for r in res:
         runs = r["runs"]
@@ -173,37 +170,35 @@ def runs_text(res, nb):
 
 def list_text(res, nb, kstar_md5, stamp):
     body = [f"STdeconvolve\t{r['setting']}\t{sd}\tkpool\t4\tn_topics={r['k_star']}" for r in res for sd in r["rerun"]]
-    out_root = nb / "derived/reruns_r10sel"
-    head = [f"# Wave 7 (Amendment R10SEL, signed and frozen 2026-10-16T16:51:47-04:00, {AMD}), list {LIST_NAME}: {len(body)} jobs. "
-            "STdeconvolve kpool (fixed K = the setting's pooled-perplexity K*, §3 item 4) for every seed of the 21 settings whose "
-            "own perplexity K differs from K* (§3 items 4-5).",
-            f"# Generated {stamp} by runner/tools/select_k_pooled.py (sha256 {TOOL_SHA256}) from "
-            f"derived/reruns_r10sel/selection/STdeconvolve_kpool/kstar.tsv (md5 {kstar_md5}). Each row: same seed, threads 4, "
-            "every other parameter as the default run (variant kpool of the method file); runs go to derived/reruns_r10sel only (§4).",
-            f"# Launch (from NB; every gate and refusal of §4/§6 checked: wave7_r10sel/launch_r10sel.sh {LIST_NAME}): {PY} runner/run.py "
-            f"--joblist derived/reruns/_tier1/wave7_r10sel/{LIST_NAME}.tsv {LIST_OPTS} --out-root {out_root}",
-            "# When: at the start gate, after the kpool method-file deploy and the I1 and I2 PASS lines (§4, §6 Sequence item 2); "
-            "tmux nbme-r10sel-banksy, before r10sel_banksy_kgrid.",
+    head = [f"# Job list {LIST_NAME}: {len(body)} jobs. STdeconvolve kpool (fixed K = the setting's pooled-perplexity K*) "
+            "for every seed of the 21 settings whose own perplexity K differs from K*.",
+            f"# Generated {stamp} by runner/tools/select_k_pooled.py (sha256 {TOOL_SHA256}) from kstar.tsv "
+            f"(md5 {kstar_md5}). Each row: same seed, threads 4, every other parameter as the default run (variant kpool "
+            "of the method file); the runs go to their own output root, apart from the default runs.",
+            f"# Run from the folder that holds runner/: python runner/run.py --joblist <this list> {LIST_OPTS} "
+            "--out-root <output root>",
             "method\tsetting\tseed\tvariant\tthreads\tparams"]
     return "\n".join(head + body) + "\n", len(body)
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--nb", default=str(NB_DEFAULT))
-    ap.add_argument("--out", default=None)
-    ap.add_argument("--list", default=None)
+    ap.add_argument("--nb", default=str(NB_DEFAULT),
+                    help="folder that holds runner/ and the run folders (default: two levels above this file)")
+    ap.add_argument("--out", required=True, help="folder below --nb for kstar.tsv and kstar_runs.tsv")
+    ap.add_argument("--list", required=True,
+                    help="the kpool job list to write (in an existing folder; LISTS.md5 and SELECTIONS.md5 are appended there)")
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--dry", action="store_true")
     a = ap.parse_args(argv)
     nb = Path(a.nb).resolve()
-    out = Path(a.out) if a.out else nb / "derived/reruns_r10sel/selection/STdeconvolve_kpool"
-    lst = Path(a.list) if a.list else nb / f"derived/reruns/_tier1/wave7_r10sel/{LIST_NAME}.tsv"
+    out = Path(a.out)
+    lst = Path(a.list)
     lists_md5, sel_md5 = lst.parent / "LISTS.md5", lst.parent / "SELECTIONS.md5"
     try:
         res = compute(nb)
     except Stop as e:
-        print(f"STOP (nothing written; Amendment R10SEL §3 item 2): {e}", file=sys.stderr)
+        print(f"STOP (nothing written): {e}", file=sys.stderr)
         return 3
     kt, rt = kstar_text(res, nb), runs_text(res, nb)
     kmd5 = hashlib.md5(kt.encode()).hexdigest()
@@ -249,8 +244,7 @@ def main(argv=None):
         fh.write(f"{lm}  {LIST_NAME}.tsv  ({n} rows)  appended {stamp} by runner/tools/select_k_pooled.py "
                  f"(kstar.tsv md5 {kmd5})\n")
     with open(sel_md5, "a") as fh:
-        fh.write(f"# {stamp} runner/tools/select_k_pooled.py (sha256 {TOOL_SHA256}): STdeconvolve pooled-perplexity K* "
-                 f"(Amendment R10SEL §3 item 5)\n")
+        fh.write(f"# {stamp} runner/tools/select_k_pooled.py (sha256 {TOOL_SHA256}): STdeconvolve pooled-perplexity K*\n")
         for p, t in ((kp, kt), (rp, rt)):
             fh.write(f"{hashlib.md5(t.encode()).hexdigest()}  {p.resolve().relative_to(nb)}\n")
     print(f"wrote {kp} (md5 {kmd5}), {rp}, {lst} ({n} rows, md5 {lm}); appended to {lists_md5} and {sel_md5}")

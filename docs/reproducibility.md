@@ -3,8 +3,9 @@
 This page links each figure and table of the revised paper to the runs behind it. For each item it gives the
 runner settings, the methods and variants, which run is shown, and what is computed from the predictions.
 
-Figure and table numbers follow the revised manuscript. The notebooks in `Analysis/` belong to the first
-preprint and use its numbering (see "Earlier version" at the end).
+Figure and table numbers follow the revised manuscript, which is under review; they may change at publication.
+The notebooks in `Analysis/` belong to the first preprint and use its numbering (see "Earlier version" at the
+end).
 
 The runner in this repository produces the predictions. The scoring code, the figure source data and the plotting
 code of the revised paper are not part of this release.
@@ -56,10 +57,10 @@ The full list of runner settings is in [Settings](settings.md). The dataset sour
 | 2b | Five highest-ranked methods per metric (macro F1, accuracy, AvgBIO) with 95% bootstrap intervals | all eight | as 2a | every run (single-section settings) or section means | mean rank over the eight settings; bootstrap over seeds, sections or animals (10,000 resamples) |
 | 3a, 3b | Scores as the MERFISH reference grows from 1 to 17 sections | `merfish_series_k1` ... `merfish_series_k17` (query 0503_F4_C) | reference-based methods (default variants) | mean of ten seeds; deterministic methods once | six metrics per reference size |
 | 3c | Neuronal annotation with cross-batch MERFISH, Xenium or snRNA-seq references | the cross-batch and Xenium -> MERFISH settings above; the snRNA-seq setting is not in the runner | 13 methods | median run | mean over the 18 query sections |
-| 4a, 4b | Accuracy along the neuronal hierarchy (Spatial-ID); per-type accuracy for each method | `merfish_F4C_k17` | reference-based methods | not stated in the caption | accuracy at each hierarchy level; correct/total cells per type |
+| 4a, 4b | Accuracy along the neuronal hierarchy (Spatial-ID); per-type accuracy for each method | `merfish_F4C_k17` | reference-based methods | see the figure legend | accuracy at each hierarchy level; correct/total cells per type |
 | 5 | Lymph node heatmap, 9 metrics x 22 configurations | `lymph_s4_s19` | 13 conventional methods + 9 foundation-model configurations (below) | mean of ten seeds; deterministic methods once | nine metrics |
 | 6a-c | Lymph node: predicted labels in space, ground truth, UMAPs of 12 embedding configurations | `lymph_s4_s19` | as Fig. 5 | median run | none (labels and embeddings as written by each run) |
-| 7a-c | Lymph node downstream biology: four cell types in space; marker AUC-ROC and pathway MAE against per-type F1 | `lymph_s4_s19` | as Fig. 5 | not stated in the caption | marker-signature AUC-ROC; ssGSEA MAE over ten Reactome pathways; Spearman correlation with BH adjustment |
+| 7a-c | Lymph node downstream biology: four cell types in space; marker AUC-ROC and pathway MAE against per-type F1 | `lymph_s4_s19` | as Fig. 5 | see the figure legend | marker-signature AUC-ROC; ssGSEA MAE over ten Reactome pathways; Spearman correlation with BH adjustment |
 | 8a-d | Kidney injury and repair: marker-gene overlap, scores by stage, proportion deviations, Inj-PT and FR-PT proportions | the 12 kidney settings | 12 reference-based methods | mean of ten seeds (Tangram: one run) | top-10/20/30 DE gene overlap; per-stage scores; predicted minus true proportions |
 | 9a, 9b | Axolotl closed-set heatmaps | `regen_rep12_rep3` (a); `dev_s54_s44` (b) | 13 methods | mean of ten seeds; deterministic methods once | nine metrics on reference-present cells |
 | 9c-i | Axolotl reference-absent populations: label assignment, unknown-score AUROC/AUPRC | `dev_s54_s44` (c); `dev_s44_s54` (d-i) | 13 methods | median run (closed-set macro F1) | assignment shares; AUROC and AUPRC of each method's unknown score |

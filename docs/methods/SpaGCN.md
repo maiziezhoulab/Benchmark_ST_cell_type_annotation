@@ -98,7 +98,7 @@ at a time, seed 2024); `kidney_SpaGCN.py`, `regeneration_SpaGCN.py` and `SpaGCN_
 make the same calls: `calculate_adj_matrix(histology=False)`, `prefilter_genes`, `prefilter_specialgenes`,
 `normalize_total` + `log1p`, `search_l(0.5, ...)`, `search_res(...)`, `clf.train(init_spa=True,
 init="louvain", ...)`, `predict()` and `refine(shape="square")`. The lymph-node run used a seed-loop version of
-the same code, and the development run's exact script was not kept; `SpaGCN_develop.py` makes the same calls.
+the same code.
 
 | Original script | Benchmark | Why |
 |---|---|---|

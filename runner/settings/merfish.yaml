@@ -32,9 +32,9 @@ refs:
   # independent imaging batch 0415: 17 sections of mice F1, F2, M1-M3 (none of them in batch 0503)
   mer0415_all: {source: merfish, select: {section_prefix: '0415_'}, description: 'batch 0415, 17 sections of mice F1 F2 M1 M2 M3'}
   # simulated leave-types-out: mer0503_excl_F4 (32,760 cells) minus one type
-  mer0503_excl_F4_minus_microglia: {source: merfish, select: {section_prefix: '0503_', where_not: {Mouse ID: [F4]}}, drop_types: [microglia], description: 'batch 0503, mice F3 F5 M4 M5, without microglia (32,760 - 403 = 32,357 cells; R1-M4 leave-types-out)'}
-  mer0503_excl_F4_minus_oligo1: {source: merfish, select: {section_prefix: '0503_', where_not: {Mouse ID: [F4]}}, drop_types: [oligodendrocyte-1], description: 'batch 0503, mice F3 F5 M4 M5, without oligodendrocyte-1 (32,760 - 1,209 = 31,551 cells; R1-M4 leave-types-out)'}
-  mer0503_excl_F4_minus_gammaMN: {source: merfish, select: {section_prefix: '0503_', where_not: {Mouse ID: [F4]}}, drop_types: [gamma motoneuron], description: 'batch 0503, mice F3 F5 M4 M5, without gamma motoneuron (32,760 - 241 = 32,519 cells; R1-M4 leave-types-out)'}
+  mer0503_excl_F4_minus_microglia: {source: merfish, select: {section_prefix: '0503_', where_not: {Mouse ID: [F4]}}, drop_types: [microglia], description: 'batch 0503, mice F3 F5 M4 M5, without microglia (32,760 - 403 = 32,357 cells; leave-types-out)'}
+  mer0503_excl_F4_minus_oligo1: {source: merfish, select: {section_prefix: '0503_', where_not: {Mouse ID: [F4]}}, drop_types: [oligodendrocyte-1], description: 'batch 0503, mice F3 F5 M4 M5, without oligodendrocyte-1 (32,760 - 1,209 = 31,551 cells; leave-types-out)'}
+  mer0503_excl_F4_minus_gammaMN: {source: merfish, select: {section_prefix: '0503_', where_not: {Mouse ID: [F4]}}, drop_types: [gamma motoneuron], description: 'batch 0503, mice F3 F5 M4 M5, without gamma motoneuron (32,760 - 241 = 32,519 cells; leave-types-out)'}
 
 _queries:   # YAML anchors only (ignored by the exporter)
   F3_C: &F3_C {source: merfish, select: {sections: [0503_F3_C]}}
@@ -50,7 +50,7 @@ _queries:   # YAML anchors only (ignored by the exporter)
 
 settings:
   merfish_F4C_k17:
-    description: MERFISH 17 batch-0503 sections -> 0503_F4_C (reported configuration; same-mouse comparison, D19)
+    description: MERFISH 17 batch-0503 sections -> 0503_F4_C (reported configuration; same-mouse comparison)
     ref: mer0503_excl_F4C
     query: *F4_C
     reported_outputs:
@@ -88,9 +88,9 @@ settings:
   # type at a time). The full-reference counterpart (within-cell paired control) is merfish_lomo_F4_C.
   # eval.held_out_types is evaluation-side only (truth_manifest.json); the held-out type is also reference-absent
   # by the usual rule (a truth type missing from the reference types).
-  merfish_lto_F4_C_microglia: {ref: mer0503_excl_F4_minus_microglia, query: *F4_C, eval: {held_out_types: [microglia], held_out_case: distinct lineage}, description: 'R1-M4 leave-types-out: LOMO-F4 reference without microglia -> 0503_F4_C (distinct lineage; 118 query cells)'}
-  merfish_lto_F4_C_oligo1: {ref: mer0503_excl_F4_minus_oligo1, query: *F4_C, eval: {held_out_types: [oligodendrocyte-1], held_out_case: close sibling}, description: 'R1-M4 leave-types-out: LOMO-F4 reference without oligodendrocyte-1 (oligodendrocyte-2 retained) -> 0503_F4_C (close sibling; 126 query cells)'}
-  merfish_lto_F4_C_gammaMN: {ref: mer0503_excl_F4_minus_gammaMN, query: *F4_C, eval: {held_out_types: [gamma motoneuron], held_out_case: rare subtype}, description: 'R1-M4 leave-types-out: LOMO-F4 reference without gamma motoneuron (alpha motoneuron retained) -> 0503_F4_C (rare subtype; 34 query cells)'}
+  merfish_lto_F4_C_microglia: {ref: mer0503_excl_F4_minus_microglia, query: *F4_C, eval: {held_out_types: [microglia], held_out_case: distinct lineage}, description: 'Leave-types-out: LOMO-F4 reference without microglia -> 0503_F4_C (distinct lineage; 118 query cells)'}
+  merfish_lto_F4_C_oligo1: {ref: mer0503_excl_F4_minus_oligo1, query: *F4_C, eval: {held_out_types: [oligodendrocyte-1], held_out_case: close sibling}, description: 'Leave-types-out: LOMO-F4 reference without oligodendrocyte-1 (oligodendrocyte-2 retained) -> 0503_F4_C (close sibling; 126 query cells)'}
+  merfish_lto_F4_C_gammaMN: {ref: mer0503_excl_F4_minus_gammaMN, query: *F4_C, eval: {held_out_types: [gamma motoneuron], held_out_case: rare subtype}, description: 'Leave-types-out: LOMO-F4 reference without gamma motoneuron (alpha motoneuron retained) -> 0503_F4_C (rare subtype; 34 query cells)'}
 
 # ---- reference-size series (Fig. 3) ----
 # One section order for all methods, mouse by mouse (F5, M4, F3, M5, then the query mouse F4 last), each mouse
@@ -106,10 +106,10 @@ series:
       source: merfish
       select: {sections: [0503_F5_T, 0503_F5_C, 0503_F5_L, 0503_F5_S, 0503_M4_T, 0503_M4_C, 0503_M4_L, 0503_M4_S,
                           0503_F3_T, 0503_F3_C, 0503_F3_L, 0503_F3_S, 0503_M5_T, 0503_M5_C, 0503_M5_S, 0503_F4_T, 0503_F4_S]}
-      description: 'D3 series reference: the first k sections of the D3 order (select.k)'
+      description: 'series reference: the first k sections of the fixed series order (select.k)'
     # Sizes 3, 5, 6, 7, 9, 10, 11, 13, 14 were added later so the series covers every k = 1..17 (Fig. 3a). The first
     # series had sizes 1, 2, 4, 8, 12, 15, 16, 17; their inputs did not change, and the trend test of the analysis
     # reads those 8 sizes only. Previous line: ks: [1, 2, 4, 8, 12, 15, 16, 17]
     ks: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
     query: *F4_C
-    description: 'MERFISH series (D3): first {k} sections of the D3 order -> 0503_F4_C'
+    description: 'MERFISH reference-size series: first {k} sections of the fixed series order -> 0503_F4_C'

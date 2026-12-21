@@ -39,29 +39,29 @@ refs:
     source: lymph
     select: {sections: ['6']}
     drop_types: [unknown]
-    description: Open-ST section 6 without 'unknown' (38,555 - 5,161 = 33,394 cells; Q15)
+    description: Open-ST section 6 without 'unknown' (38,555 - 5,161 = 33,394 cells)
   lymph_s2_nounk:
     source: lymph
     select: {sections: ['2']}
     drop_types: [unknown]
-    description: Open-ST section 2 without 'unknown' (55,400 - 7,567 = 47,833 cells; Q2/Q15)
+    description: Open-ST section 2 without 'unknown' (55,400 - 7,567 = 47,833 cells)
   lymph_s36_nounk:
     source: lymph
     select: {sections: ['36']}
     drop_types: [unknown]
-    description: Open-ST section 36 without 'unknown' (40,692 - 4,909 = 35,783 cells; Q2/Q15)
+    description: Open-ST section 36 without 'unknown' (40,692 - 4,909 = 35,783 cells)
   # labelled validation block (reference side), used only as `validation_ref`
   lymph_s7_nounk:
     source: lymph
     select: {sections: ['7']}
     drop_types: [unknown]
-    description: Open-ST section 7 without 'unknown' (27,542 - 1,544 = 25,998 cells; Q40 validation block)
+    description: Open-ST section 7 without 'unknown' (27,542 - 1,544 = 25,998 cells; validation block)
   # the section the dataset authors annotated de novo, as the reference; keeps 'unknown' (as published)
   lymph_s4:
     source: lymph
     select: {sections: ['4']}
     drop_types: []
-    description: Open-ST section 4, the authors' de novo annotated section (77,868 cells, 17 labels incl. 7,588 'unknown'; X17)
+    description: Open-ST section 4, the authors' de novo annotated section (77,868 cells, 17 labels incl. 7,588 'unknown')
 
 settings:
   lymph_s6_s19:
@@ -87,7 +87,7 @@ settings:
 
   # ---- reference without 'unknown'; query and truth = lymph_s6_s19
   lymph_s6_s19_nounk:
-    description: Open-ST lymph node section 6 without 'unknown' -> section 19 (Q15 main; query = lymph_s6_s19)
+    description: Open-ST lymph node section 6 without 'unknown' -> section 19 (query = lymph_s6_s19)
     ref: lymph_s6_nounk
     query: {source: lymph, select: {sections: ['19']}}
     eval: &nounk_eval
@@ -97,34 +97,34 @@ settings:
 
   # ---- replicate pairs, reference without 'unknown'. (a) reference varied at a fixed query 19
   lymph_s2_s19_nounk:
-    description: Open-ST lymph node section 2 without 'unknown' -> section 19 (Q2 replicate, reference varied)
+    description: Open-ST lymph node section 2 without 'unknown' -> section 19 (replicate pair, reference varied)
     ref: lymph_s2_nounk
     query: {source: lymph, select: {sections: ['19']}}
     eval: *nounk_eval
   lymph_s36_s19_nounk:
-    description: Open-ST lymph node section 36 without 'unknown' -> section 19 (Q2 replicate, reference varied)
+    description: Open-ST lymph node section 36 without 'unknown' -> section 19 (replicate pair, reference varied)
     ref: lymph_s36_nounk
     query: {source: lymph, select: {sections: ['19']}}
     eval: *nounk_eval
   # (b) query rotated from reference 6 (section 7 stays a query here; it is the validation block only in the
   #     foundation-model section-7 row, lymph_s6v7_s19_nounk)
   lymph_s6_s7_nounk:
-    description: Open-ST lymph node section 6 without 'unknown' -> section 7 (Q2 replicate, query rotated)
+    description: Open-ST lymph node section 6 without 'unknown' -> section 7 (replicate pair, query rotated)
     ref: lymph_s6_nounk
     query: {source: lymph, select: {sections: ['7']}}
     eval: *nounk_eval
   lymph_s6_s11_nounk:
-    description: Open-ST lymph node section 6 without 'unknown' -> section 11 (Q2 replicate, query rotated)
+    description: Open-ST lymph node section 6 without 'unknown' -> section 11 (replicate pair, query rotated)
     ref: lymph_s6_nounk
     query: {source: lymph, select: {sections: ['11']}}
     eval: *nounk_eval
   lymph_s6_s26_nounk:
-    description: Open-ST lymph node section 6 without 'unknown' -> section 26 (Q2 replicate, query rotated)
+    description: Open-ST lymph node section 6 without 'unknown' -> section 26 (replicate pair, query rotated)
     ref: lymph_s6_nounk
     query: {source: lymph, select: {sections: ['26']}}
     eval: *nounk_eval
   lymph_s6_s36_nounk:
-    description: Open-ST lymph node section 6 without 'unknown' -> section 36 (Q2 replicate, query rotated)
+    description: Open-ST lymph node section 6 without 'unknown' -> section 36 (replicate pair, query rotated)
     ref: lymph_s6_nounk
     query: {source: lymph, select: {sections: ['36']}}
     eval: *nounk_eval
@@ -133,7 +133,7 @@ settings:
   # ref.h5ad and the query are those of lymph_s6_s19_nounk; val.h5ad = the labelled validation block (section 7
   # without 'unknown'; reference-side data, not query truth; for model selection only).
   lymph_s6v7_s19_nounk:
-    description: Open-ST lymph node section 6 without 'unknown' (+ validation block section 7 without 'unknown') -> section 19 (Q40 FM sensitivity row)
+    description: Open-ST lymph node section 6 without 'unknown' (+ validation block section 7 without 'unknown') -> section 19 (foundation-model section-7 sensitivity row)
     ref: lymph_s6_nounk
     validation_ref: lymph_s7_nounk
     query: {source: lymph, select: {sections: ['19']}}
@@ -141,7 +141,7 @@ settings:
     reported_outputs: *lymph_s19_reported
   # ---- the main and only lymph setup of the revision (replaces 6 -> 19, the replicate pairs and the section-7 row)
   lymph_s4_s19:
-    description: Open-ST lymph node section 4 (with 'unknown') -> section 19 (main lymph setting since 2026-10-07)
+    description: Open-ST lymph node section 4 (with 'unknown') -> section 19 (main lymph setting)
     ref: lymph_s4
     query: {source: lymph, select: {sections: ['19']}}
     eval:

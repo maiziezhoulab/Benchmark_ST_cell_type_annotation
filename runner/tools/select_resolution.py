@@ -138,11 +138,11 @@ def cond_label(cond):
 
 def row_sources(method, source, trial, base, cond, seeds):
     if source == "fixedK":
-        return (f"every seed: native.csv grid_res<r*> of that seed's {cond} run (Q2; no kstab); the selection uses "
+        return (f"every seed: native.csv grid_res<r*> of that seed's {cond} run (no kstab); the selection uses "
                 f"seeds {','.join(map(str, seeds))}")
     if trial == "short":
         return "every seed incl. the selection seeds: kstab at r* (the grid holds 20-epoch search_res trials)"
-    return (f"selection seeds {','.join(map(str, seeds))}: native.csv grid_res<r*> of these {cond} runs (Q1); "
+    return (f"selection seeds {','.join(map(str, seeds))}: native.csv grid_res<r*> of these {cond} runs; "
             f"other seeds: {FINAL_VARIANT.get(base, '?')} --param resolution=<r*>")
 
 
@@ -229,8 +229,8 @@ def select_group(method, setting, cond, runs, seeds, tol, exclude_k1=True):
            "native_sha256": ";".join(f"{s}:{data[s][2][:16]}" for s in seeds),
            "runs": ";".join(str(runs[s]) for s in seeds),
            "rule": (f"lowest resolution with mean pairwise ARI >= max - {tol} (seeds {','.join(map(str, seeds))})"
-                    + ("; grid values where any selection seed has K = 1 excluded (Yunfei Q3 (a), 2026-10-01)"
-                       if exclude_k1 else "; K = 1 grid values NOT excluded (--keep-k1: not the decided rule)")),
+                    + ("; grid values where any selection seed has K = 1 excluded"
+                       if exclude_k1 else "; K = 1 grid values NOT excluded (--keep-k1: diagnostics, not the selection rule)")),
            "selector_sha256": SELECTOR_SHA256}
     return row, ari_rows, summ, warnings
 
@@ -256,11 +256,11 @@ def main(argv=None):
     ap.add_argument("--tol", type=float, default=0.02)
     ap.add_argument("--out", required=True)
     ap.add_argument("--keep-k1", action="store_true",
-                    help="do NOT exclude grid values at which a selection seed has K = 1 (diagnostics only; the decided "
-                         "rule, Yunfei Q3 (a), excludes them)")
+                    help="do NOT exclude grid values at which a selection seed has K = 1 (diagnostics only; the selection "
+                         "rule excludes them)")
     ap.add_argument("--emit-joblist", default=None, help="write a runner job list of the final (kstab*) runs at r*")
     ap.add_argument("--final-seeds", default="3,4,10,11,12,13,14",
-                    help="seeds of the emitted job list (default: the R1-M1 seeds other than the selection seeds)")
+                    help="seeds of the emitted job list (default: the paper's seeds other than the selection seeds)")
     ap.add_argument("--threads", type=int, default=None, help="threads column of the emitted job list")
     ap.add_argument("--smoke", action="store_true", help="smoke column = 1 in the emitted job list")
     a = ap.parse_args(argv)
@@ -288,12 +288,12 @@ def main(argv=None):
         if setting.startswith("kidney_"):          # kidney: only the real condition (no "K re-chosen" N/P/E arm)
             dropped = [c for c in conds if cond_label(c)[1] != "real"]
             if dropped and not a.condition:
-                print(f"skip {setting}/{a.method}/{','.join(dropped)}: kidney K re-chosen arm dropped (A2 follow-up)",
+                print(f"skip {setting}/{a.method}/{','.join(dropped)}: the kidney K re-chosen arm is not run",
                       file=sys.stderr)
                 conds = [c for c in conds if c not in dropped]
             elif dropped:
                 print(f"WARNING: {a.method} {setting}: {','.join(dropped)} requested explicitly, although the kidney "
-                      "K re-chosen arm is dropped (A2 follow-up)", file=sys.stderr)
+                      "K re-chosen arm is not run", file=sys.stderr)
         for cond in conds:
             runs = {s: mdir / cond / f"seed_{s}" for s in seeds}
             missing = [s for s, d in runs.items() if not d.is_dir()]

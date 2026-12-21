@@ -69,11 +69,11 @@ note_spatial_unused(ctx)  # SPOTlight's deconvolution uses no coordinates (only 
 locale <- req(P, "locale")   # before anything sorts or reads labels (see the header)
 for (lc in c("LC_COLLATE", "LC_CTYPE")) {
   if (!nzchar(suppressWarnings(Sys.setlocale(lc, locale))))
-    stop("could not set ", lc, " to '", locale, "' (needed so that seed = Haoran's seed reproduces his cells)",
+    stop("could not set ", lc, " to '", locale, "' (needed so that a seed reproduces the original run's cells)",
          call. = FALSE)
 }
 if (!isTRUE(capabilities("ICU")))
-  stop("this R has no ICU: the type order (and so seed = Haoran's cells) needs ICU collation", call. = FALSE)
+  stop("this R has no ICU: the type order (and so the original run's cells for a seed) needs ICU collation", call. = FALSE)
 icu_locale <- sub("[.@].*$", "", locale)   # en_US.UTF-8 -> en_US
 icuSetCollate(locale = icu_locale)
 if (!identical(icuGetCollate("valid"), icu_locale))
@@ -278,7 +278,7 @@ if (!is.null(src_key)) {
   native$pred_summed_argmax <- unname(am_sum$label)
   native <- cbind(native, stats::setNames(as.data.frame(mat, check.names = FALSE), paste0("source_prop::", src_types)))
   runner_log(sum(lab != am_sum$label, na.rm = TRUE), " cell(s) where the recoded argmax differs from the argmax of ",
-             "the summed proportions (pred.csv = the recoded argmax, as Haoran)")
+             "the summed proportions (pred.csv = the recoded argmax, as in the original script)")
 } else {
   lab <- am$label
   probs <- mat

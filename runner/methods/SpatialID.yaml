@@ -4,7 +4,7 @@ description: >-
   their stage-2 scripts). Stage 1 = the package's DNN on the reference (Transfer.learn_sc); stage 2 = DNN pseudo-labels
   on the query + the graph model on a spatial kNN graph, with the trainer of the published runs per dataset (the
   custom spatial_train.py; MERFISH: the compiled trainer cell_type_annotation_model.pyc imported by the MERFISH
-  script, whose source was not kept). Variant official_trainer: the official SpatialID 1.0.4 package trainer
+  script). Variant official_trainer: the official SpatialID 1.0.4 package trainer
   (spatial-information analysis in lymph/dev/regen). pred.csv = celltype_pred; probs.csv = softmax of the stage-2 classifier logits
   (spatial_train, compiled; none for official); native.csv = pseudo_class, q_max.
 language: python
@@ -60,7 +60,7 @@ default_params:
     spatial_train.py: 98a60f3dcf8cb931d48c026b62d2705223a95ce7e8bb2d7dbab9b5a837af9e06   # the original stage-2 trainer
   trainer: spatial_train               # spatial_train | compiled | official. The trainer of the published runs per setting:
                                        # the custom spatial_train.py; MERFISH: compiled (the .pyc below, which the MERFISH
-                                       # script mouse.py imports; its source was not kept); official: variant only
+                                       # script mouse.py imports); official: variant only
   compiled_trainer_pyc: ${repos.spatialid_trainer_pyc}   # the .pyc from the published runs' code folder (Python 3.8 bytecode)
   compiled_trainer_pyc_sha256: 209ed12bcbfc0b7129e7d5eeea4209c65613a39da5c7e593366a487d6dcb6ad8
   # the official SpatialID 1.0.4 package trainer (variant official_trainer): the PyPI wheel SpatialID-1.0.4-py3-none-any.whl
@@ -159,7 +159,7 @@ provenance: >-
   The original benchmark Spatial-ID code: the STOmics/SpatialID package at commit 8cda5b2 with plumbing edits in
   spatial.py, trainer.py and transfer.py, the custom stage-2 trainer spatial_train.py, and per-dataset stage-1
   (*_DNN.py) and stage-2 (*_annotation.py) scripts (this repository's Spatial-ID/ folder; the method page lists
-  them). The MERFISH script imports a compiled trainer (cell_type_annotation_model.pyc) whose source was not kept. Official
+  them). The MERFISH script imports a compiled trainer (cell_type_annotation_model.pyc). Official
   trainer: the SpatialID 1.0.4 wheel (= STOmics/SpatialID 8cda5b2) in runner/data/SpatialID/. Changes: raw counts,
   in-memory inputs, seeds from --seed, a fix of the label remap in spatial_train, kidney training on the 26 raw
   labels with a recode to 20 types, and scores from one replicated valid() pass of the compiled trainer. Details

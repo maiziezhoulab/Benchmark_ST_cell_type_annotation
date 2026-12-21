@@ -110,13 +110,13 @@ def preflight(p, args, mode, setting_id):
     if trainer not in TRAINERS:
         refuse(f"trainer must be one of {TRAINERS}, not {trainer!r}")
     if p["tier2_only"] and not p["tier2_host"]:
-        refuse("this setting is a Tier-2 job (decision D, 2026-09-29: Spatial-ID kidney runs only in the combined "
-               "Tier-2 package, not on GPU1). On the Tier-2 host, pass --param tier2_host=true (job-list params "
-               "column: tier2_host=true); see runner/validation/SpatialID/NOTES.md")
+        refuse("this setting needs a large-memory machine (the kidney settings set tier2_only: true). On such a "
+               "machine, pass --param tier2_host=true (job-list params column: tier2_host=true); see "
+               "docs/methods/SpatialID.md")
     if p["stage1_checkpoint"] or p["stage1_checkpoint_sha256"]:
         if not p["allow_stage1_checkpoint"]:
             refuse("stage1_checkpoint is VALIDATION ONLY: use --variant stage2_repro (never default, compiled_trainer, "
-                   "official_trainer or an R1-M1 condition), so that a stage-2-only run can never become a benchmark row")
+                   "official_trainer or a spatial-analysis condition), so that a stage-2-only run can never become a benchmark row")
     if p["allow_stage1_checkpoint"]:
         rd = pathlib.Path(args.out).resolve().parent.name
         if rd != STAGE2_REPRO_DIR or mode != "real":
@@ -129,11 +129,11 @@ def preflight(p, args, mode, setting_id):
         missing = [k for k in COMPILED_KEYS if k not in (p["stage2"]["train"] or {})]
         if missing:
             refuse(f"the compiled trainer (the .pyc imported by the MERFISH script) reads stage2.train {missing}, which "
-                   "this setting's configuration lacks (lymph_*: the producers ran only their custom spatial_train.py "
-                   "there). The X18 sensitivity row runs on dev_s54_s44")
+                   "this setting's configuration lacks (lymph_*: the original runs used only their custom spatial_train.py "
+                   "there). The compiled_trainer sensitivity row runs on dev_s54_s44")
     if trainer == "official" and not any(fnmatch.fnmatchcase(setting_id, pat) for pat in p["official_settings"]):
-        refuse(f"the official trainer is scoped to {p['official_settings']} (R1-M1 lymph/dev/regen; Yunfei 2026-09-29 "
-               f"21:20), not {setting_id!r}")
+        refuse(f"the official trainer is scoped to {p['official_settings']} (the lymph-node, development and "
+               f"regeneration settings of the spatial analysis), not {setting_id!r}")
     if (p["stage1_from"] or p["stage1_keep"]) and p["shared_only"]:   # a reusable stage 1 must not depend on the query
         refuse("stage-1 reuse needs shared_only: false: with shared_only the reference is cut to the "
                "query-dependent shared_genes.txt, so stage 1 would depend on the query's gene list")
@@ -146,7 +146,7 @@ def preflight(p, args, mode, setting_id):
             refuse(f"stage1_from must be the producer's absolute run dir, not {p['stage1_from']!r}")
     if trainer == "official" and mode == "none":
         refuse("spatial_mode none is Spatial-ID's stage-1 prediction, which does not depend on the stage-2 trainer: run "
-               "it once as --variant default --param spatial_mode=none (R1-M1 N), not under official_trainer")
+               "it once as --variant default --param spatial_mode=none, not under official_trainer")
     return trainer
 
 
@@ -413,7 +413,7 @@ def stage2(adata, ckpt_path, p, dev, spatial_train, compiled, log, first_stage_o
         prob = torch.softmax(logits, dim=1).cpu().numpy()
         idx_valid = np.asarray(trainer.valid(data)).astype(int)
         probs = pd.DataFrame(prob, index=adata.obs_names, columns=label_names)
-        extra.update({"label_source": "argmax of one eval pass replicating the compiled trainer's valid() (review R1)",
+        extra.update({"label_source": "argmax of one eval pass replicating the compiled trainer's valid()",
                       "compiled_valid_agreement": float(np.mean(idx_valid == idx)),
                       "compiled_valid_n_differ": int(np.sum(idx_valid != idx))})
     else:                                    # humanLymph_annotation.py et al.: hard pseudo-labels + spatial_train
@@ -606,7 +606,7 @@ def main():
                   "checkpoint_sha256": reuse_rec["checkpoint_sha256"], "state_dict_sha256": reuse_rec["state_dict_sha256"],
                   "producer_job_json_sha256": (H.sha256_file(reuse_ck.parent / "job.json")   # traces the producer run
                                                if (reuse_ck.parent / "job.json").is_file() else None),
-                  "identity": ident, "d16_timing": "exclude (stage 1 reused; D16 timings come from non-reuse runs)"}
+                  "identity": ident, "d16_timing": "exclude (stage 1 reused; timings come from non-reuse runs)"}
     else:
         s1_rec = {"mode": "skipped (stage2_repro)" if skip_s1 else "trained", "kept": False,
                   "checkpoint_sha256": H.sha256_file(ckpt), "state_dict_sha256": ckpt_digest(ckpt),

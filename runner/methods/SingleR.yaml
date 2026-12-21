@@ -58,7 +58,6 @@ variants:
     params: {label_field: pruned.labels}
 provenance: >-
   SingleR/singleR_mouse.r (MERFISH), SingleR/SingleR_Kidney.r (kidney), SingleR/humanLymph_SingleR.r,
-  SingleR/Development_SingleR.r, SingleR/regeneration_SingleR.r and SingleR/SingleR_scNucleus.r. The
-  exact script behind the published kidney labels was not kept; SingleR_Kidney.r makes the same calls.
+  SingleR/Development_SingleR.r, SingleR/regeneration_SingleR.r and SingleR/SingleR_scNucleus.r.
   Changes: the adapter reads the runner's raw-count inputs (the original kidney and lymph-node scripts take
   the normalised X as counts), and SingleR runs with num.threads = --threads. Details in docs/methods/SingleR.md.

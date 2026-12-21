@@ -9,8 +9,10 @@ The tables below give the setting id, the reference and the query in plain words
 inputs (reference / query), and the role of the setting in the revised paper, taken from
 [Reproducing the figures and tables](reproducibility.md). "Not in the figure index" means that the setting is
 defined and runnable, but no figure or table listed there uses it. The `description:`
-fields of the settings files are copied into the input manifests, so they are left as they were; the text here
-replaces them.
+fields of the settings files are copied into the input manifests as text. A few other text values keep labels
+from the records of the original runs (the `eval` notes of the lymph and pool settings, the `k_source` values of
+BANKSY and SpaGCN, GraphST's note on excluded settings): the runner copies them into input build keys or
+`params.json`, so they were not changed.
 
 ## merfish.yaml
 

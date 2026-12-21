@@ -977,7 +977,7 @@ def _too_big_msg(items, budget) -> str:
     return (f"REFUSED: {len(items)} job(s) expect more RAM than this machine can give "
             f"(host {tot:.0f} GB, budget {budget:.0f} GB = --max-mem-gb or 90% of RAM):\n  "
             + "\n  ".join(f"{lab}: {g:g} GB ({src})" for lab, g, src in items[:20])
-            + "\nRun them on a larger machine (Tier 2 package), or raise --max-mem-gb if the resources.mem_gb "
+            + "\nRun them on a larger machine, or raise --max-mem-gb if the resources.mem_gb "
               "estimate is too high (--max-mem-gb 0 disables the RAM gate).")
 
 
@@ -1520,7 +1520,8 @@ def run_joblist(opts, site) -> int:
 
 # ============================================================================ CLI
 def build_parser():
-    ap = argparse.ArgumentParser(description="NBME rerun runner (see runner/README.md, runner/SPEC.md)")
+    ap = argparse.ArgumentParser(description="Benchmark runner: runs annotation methods on benchmark settings, one job "
+                                             "or a job list (see runner/README.md, runner/SPEC.md)")
     g = ap.add_argument_group("single job")
     g.add_argument("--method")
     g.add_argument("--setting")
@@ -1541,7 +1542,7 @@ def build_parser():
                    "is refused (also a single job); a job list runs concurrent jobs within it and waits while the "
                    "host's available RAM is below a job's mem_gb")
     j.add_argument("--pin-cpus", action="store_true", help="pin each parallel slot to its own block of CPUs")
-    c0 = ap.add_argument_group("timing runs (D16)")
+    c0 = ap.add_argument_group("timing runs")
     c0.add_argument("--exclusive", action="store_true", help="timing mode: one job at a time, each GPU job waits for "
                     "a GPU with no other process; runtime.json 'timing' says whether the run was clean. Use with --pin-cpus")
     c0.add_argument("--exclusive-max-wait-h", type=float, help="with --exclusive: start anyway after waiting this long")

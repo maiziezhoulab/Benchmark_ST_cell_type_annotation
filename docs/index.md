@@ -15,6 +15,17 @@ inputs for every method, keeps the true labels where no method can read them, st
 software environment, measures run time and memory, checks the outputs, and records enough about each run
 (parameters, code, environment, input checksums) to repeat it.
 
+## Terms
+
+- The paper: the revised manuscript, which is under review. Figure and table numbers on these pages follow it.
+- The first preprint: the earlier version of the paper on bioRxiv (see [Citation](#citation)).
+- Original scripts: the per-method benchmark scripts that each method page compares its adapter with (section
+  "Relation to the original scripts"); copies are in the method folders at the repository root (for example
+  `BANKSY/`, `scGPT/`). Original runs are runs made with these scripts.
+- Published runs: the original runs behind the first preprint.
+- Reruns: the runs made with `runner/run.py` for the revised paper. The revision means the revised paper and its
+  reruns.
+
 ## Pages
 
 - [Installation](installation.md): the runner environment, one environment per method, R, model checkpoints, and
@@ -30,7 +41,7 @@ software environment, measures run time and memory, checks the outputs, and reco
 
 ## Citation
 
-Y. Zhu, Y. Hu, M. B. Xie, H. Qin, Z. J. Szul, D. M. Young, W. Yuan, Q. Wang, Y. H. Liu, W. Shen, S. Meltzer,
+Y. Zhu, Y. Hu, M. B. Xie, H. Qin, Z. J. Szul, D. M. Young, W. Yuan, Q. Wang, Y. H. Liu, S. Meltzer,
 X. M. Zhou. Benchmarking cell type annotation in spatial transcriptomics: resolving cellular hierarchies,
 biological fidelity, and dynamic cell states. [bioRxiv](https://www.biorxiv.org/content/10.64898/2026.06.16.732716v1)
 (2026).

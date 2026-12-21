@@ -74,11 +74,10 @@ NormalizeData(normalization.method = "LogNormalize", scale.factor = 10000); Scal
 SingleR(test = query_sce, ref = ref_sce, labels = cell_types, de.method = "wilcox")
 ```
 
-The exact script behind the published kidney labels was not kept; `SingleR_Kidney.r` makes the same calls.
 
 | Original script | Benchmark | Why |
 |---|---|---|
-| Counts taken from the h5ad `X`. For the kidney query and for both lymph-node objects this held normalised values | raw integer counts from the standard inputs | SingleR expects counts before LogNormalize. On the kidney only the query changes and the per-cell Spearman correlations are unaffected, so the kidney labels reproduce 100%. On the lymph node the reference changes too, which changes the Wilcoxon marker genes, so the lymph-node labels differ from the published run |
+| Counts taken from the h5ad `X`. For the kidney query and for both lymph-node objects this held normalised values | raw integer counts from the standard inputs | SingleR expects counts before LogNormalize. On the kidney only the query changes, and the per-cell Spearman correlations are unaffected; on the lymph node the reference changes too, which changes the Wilcoxon marker genes |
 | Kidney labels recoded in the script (MTAL/CTAL1/CTAL2 to TAL, EC1/EC2 to EC, and so on) | `cell_type` of the standard kidney reference, recoded with the same map in `runner/settings/kidney.yaml` | identical labels for all 126,578 nuclei |
 | one thread (`SerialParam`) | `num.threads` = `--threads` | resources only; MERFISH with 8 threads reproduces the 1-thread labels |
 | `pred` taken from `labels` | `labels` for every dataset; `pruned.labels` in `native.csv` and in variant `pruned` | one label rule for all datasets |

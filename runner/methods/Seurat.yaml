@@ -45,8 +45,7 @@ variants:
     params: {shared_only: true}
   kfilter200:
     description: >-
-      FindTransferAnchors(k.filter = 200), the Seurat 4.x default; agrees 98.2% with the published kidney
-      labels (87.4% for the Seurat 5 default). Not used
+      FindTransferAnchors(k.filter = 200), the Seurat 4.x default. Not used
     params: {k_filter: 200}
 provenance: >-
   Seurat/seurat_Mouse.r (MERFISH), Seurat/Kidney_Seurat.r (kidney), Seurat/Seurat_HumanLymph.r,

@@ -165,15 +165,15 @@ def run_grid(args, p, info, applied, adata, adj, l, ids, mode, graph, sp_rec, ex
     pred = pd.DataFrame({"cell_id": ids, "pred_label": [str(x) for x in refined]})
     refine_rec = (f"spg.refine(shape={p['refine_shape']!r}) at every grid point on the "
                   f"{'expression' if graph == 'expression' else 'spatial'} distances" if do_refine else
-                  ("skipped (R1-M1 N: no spatial refinement)" if mode == "none" else
+                  ("skipped (spatial_mode none: no spatial refinement)" if mode == "none" else
                    "skipped (grid_trial short: the search_res trial does not refine)" if trial == "short" else
-                   "skipped (grid_refine: false; pre-specified option, refine only in the kstab run at r*)"))
+                   "skipped (grid_refine: false; refine only in the kstab run at r*)"))
     versions = rio.package_versions("SpaGCN", "scanpy", "anndata", "torch", "scikit-learn", "louvain", "numba")
     versions.update(H.provenance(__file__, {
         "setting_id": info["setting_id"], "setting_overrides_applied": applied, "resolved_params": p, "seed": seed,
         "spatial": sp_rec, "expression_graph": expr_rec, "n_cells": n, "n_genes_after_prefilter": n_genes,
         "l": l, "res": pred_res, "refine": refine_rec,
-        "cluster_rule": (f"A2 grid of {len(grid)} Louvain-initialisation resolutions ({trial} trials); "
+        "cluster_rule": (f"stability grid of {len(grid)} Louvain-initialisation resolutions ({trial} trials); "
                          "selection run, not a benchmark row"),
         "k": {"rule": "grid", "source": p.get("k_source"), "target": None, "reached": None},
         "kgrid": {"role": ("selection run: pred.csv = the pred_resolution point (default the first grid value), NOT a "
@@ -306,7 +306,7 @@ def main():
         cluster_rule = f"search_res to n_clusters={int(k_target)} (from the job: {p.get('k_source')})"
     else:
         res = float(p["resolution"])
-        cluster_rule = f"fixed Louvain resolution {res} (truth-free placeholder, D13)"
+        cluster_rule = f"fixed Louvain resolution {res} (truth-free placeholder)"
     if p.get("reseed_before_train"):
         seed_all(seed)                    # SpaGCN_Mouse.py L106-L108 (MERFISH)
     rio.log(f"cluster rule: {cluster_rule}; res = {res}; train {tr}")
@@ -323,7 +323,7 @@ def main():
                   "blas": [{k: d.get(k) for k in ("internal_api", "num_threads")} for d in threadpool_info()]}
     if mode == "none" or not p["refine"]:
         refined = list(pred0)
-        refine_rec = "skipped (R1-M1 N: no spatial refinement)" if mode == "none" else "skipped (refine: false)"
+        refine_rec = "skipped (spatial_mode none: no spatial refinement)" if mode == "none" else "skipped (refine: false)"
     else:
         # the original scripts recomputed the same matrix as adj_2d (calculate_adj_matrix is deterministic);
         # reusing adj saves one n x n float32 matrix (about 43 GB for a kidney section)

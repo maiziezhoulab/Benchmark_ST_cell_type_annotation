@@ -54,7 +54,7 @@ seeds at r*.
 
 | Variant | What changes | Role |
 |---|---|---|
-| `kgrid` | Leiden grid of 19 resolutions on one embedding, re-seeded before each; a selection run (its `grid_res<r*>` column is the row for seeds 2024, 1, 2) | main, truth-free cluster number |
+| `kgrid` | Leiden grid of 19 resolutions on one embedding, re-seeded before each; a selection run (its `grid_res<r*>` column is the result for seeds 2024, 1, 2) | main, truth-free cluster number |
 | `kstab` | Leiden at r* (`--param resolution=<r*>`) for seeds 3, 4, 10-14 | main, truth-free cluster number |
 | `oracle` | mclust with G = the true number of query types, passed by the job | the configuration of the published runs; labelled upper bound; not in the paper's figures |
 | `oracle_pm2` | mclust with G = K-2 ... K+2 in one call; all five columns in `native.csv`, `pred.csv` = G = K; report the mean and range over the five | sensitivity, non-kidney settings only; not in the paper's figures |

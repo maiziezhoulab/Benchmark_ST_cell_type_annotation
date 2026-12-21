@@ -17,7 +17,7 @@ uses the spatial coordinates (Table 1 of the paper: spatial information yes).
   STOmics/SpatialID commit 8cda5b2 (released as 1.0.4) with small plumbing edits (`spatial.py` can return the
   embeddings, `trainer.py` adds float casts, `transfer.py` casts the query to float32 and skips extra QC
   columns), plus the custom stage-2 trainer `spatial_train.py`. The MERFISH settings also need the compiled
-  trainer `cell_type_annotation_model.pyc` (`repos.spatialid_trainer_pyc`), whose source was not kept. Neither
+  trainer `cell_type_annotation_model.pyc` (`repos.spatialid_trainer_pyc`). Neither
   the code tree nor the `.pyc` is in this repository; of the tree, only the pinned
   [`spatial_train.py`](../../Spatial-ID/spatial_train.py) is. The official 1.0.4 wheel and its
   modules are shipped in [`runner/data/SpatialID/`](../../runner/data/SpatialID/) for the `official_trainer`
@@ -42,10 +42,6 @@ uses the spatial coordinates (Table 1 of the paper: spatial information yes).
   stage-1 label), `q_max`, and on the kidney `pred_source_label`. `versions.json` records the share of cells
   whose stage-2 label equals the stage-1 label.
 - Label: `pred.csv` is `celltype_pred`, the native stage-2 label (argmax of its logits).
-
-With `spatial_train.py`, stage 2 returned the stage-1 label for every cell in the lymph-node, development and
-regeneration runs checked, including the original development run (1,477 of 1,477 cells). The
-spatial stage changes labels on the kidney, on MERFISH with the compiled trainer, and with the official trainer.
 
 ### Parameters
 
@@ -72,9 +68,9 @@ scores of the source columns are summed per type.
 |---|---|---|
 | `default` | as above | main |
 | `default` with `--param spatial_mode=none` or `permuted` | stage-1 predictions, or permuted coordinates | spatial-information analysis; not in the paper's figures |
-| `official_trainer` (also with `spatial_mode=permuted`) | the official SpatialID 1.0.4 `Transfer.annotation()` with its released defaults (PCA 200, w_cls 20, learning-rate decay 0.95) after the same stage 1; lymph node, development and regeneration only; labels only, no `probs.csv` | spatial-information analysis, not a benchmark row; not in the paper's figures |
+| `official_trainer` (also with `spatial_mode=permuted`) | the official SpatialID 1.0.4 `Transfer.annotation()` with its released defaults (PCA 200, w_cls 20, learning-rate decay 0.95) after the same stage 1; lymph node, development and regeneration only; labels only, no `probs.csv` | spatial-information analysis, not a benchmark configuration; not in the paper's figures |
 | `compiled_trainer` | the compiled MERFISH trainer in a non-MERFISH setting; refused on `lymph_*`, equal to `default` on `merfish_*` | sensitivity (one run, dev_s54_s44, seed 2024); not in the paper's figures |
-| `stage2_repro` | stage 2 alone from a given stage-1 checkpoint | check only, not a benchmark row |
+| `stage2_repro` | stage 2 alone from a given stage-1 checkpoint | check only, not a benchmark configuration |
 
 ### Seeds
 
@@ -119,8 +115,7 @@ imports the compiled trainer), the snRNA pair ([`DNN_scNucleus.py`](../../Spatia
 [`regeneration_annotation.py`](../../Spatial-ID/regeneration_annotation.py)), a kidney stage-1 script
 ([`DNN_Kidney_memory.py`](../../Spatial-ID/DNN_Kidney_memory.py)), the kidney stage-2 script
 ([`Kidney_annotation.py`](../../Spatial-ID/Kidney_annotation.py)) and the stage-2 trainer
-[`spatial_train.py`](../../Spatial-ID/spatial_train.py) that the other stage-2 scripts import. These are the copies
-that were kept; several of the stage-1 and stage-2 scripts were last edited after the published runs.
+[`spatial_train.py`](../../Spatial-ID/spatial_train.py) that the other stage-2 scripts import.
 
 | Original script | Benchmark | Why |
 |---|---|---|

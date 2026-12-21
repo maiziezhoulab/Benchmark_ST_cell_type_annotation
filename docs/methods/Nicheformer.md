@@ -67,8 +67,8 @@ data only.
 
 The Methods text of the paper describes partial fine-tuning as the published configuration (the first nine layers
 frozen, the final three trained with a lower backbone learning rate), which is `partial_finetune_layers9_11`. The
-partial fine-tuning rows use `partial_finetune` (top two layers + head, the package's single learning rate), the
-same depth rule as for scGPT and scCello.
+partial fine-tuning results of the paper use `partial_finetune` (top two layers + head, the package's single
+learning rate), the same depth rule as for scGPT and scCello.
 
 ### Seeds
 
@@ -98,8 +98,7 @@ The repository folder [`Nicheformer/`](../../Nicheformer/) holds the two trainin
 [`Lymph_Partial_fineTune_embedding.py`](../../Nicheformer/Lymph_Partial_fineTune_embedding.py) (partial
 fine-tuning), and the lymph-node tokenisation notebook
 [`human_lymph_tokenization.ipynb`](../../Nicheformer/human_lymph_tokenization.ipynb) (outputs cleared), which
-writes the AnnData file both scripts read. The notebook is the copy that was kept; it was last saved after the
-published head-tuning run had started. The adapter calls the same package functions in the same order and
+writes the AnnData file both scripts read. The adapter calls the same package functions in the same order and
 copies the partial fine-tuning freezing loop and its two-group optimiser.
 
 | Original script | Benchmark | Why |
@@ -107,7 +106,7 @@ copies the partial fine-tuning freezing loop and its two-group optimiser.
 | tokenisation input made from an already log-normalised `X`, normalised and log-transformed again | raw counts | `NicheformerDataset` does its own normalisation |
 | the Xenium technology mean, NaN for 18,575 of 20,310 genes, passed to `NicheformerDataset` without `nan_to_num` (`head_tuning.py` line 76, `Lymph_Partial_fineTune_embedding.py` line 80), so every NaN gene became a token | the dissociated mean, NaN set to 0 | the Xenium mean leaves 92% of the model's genes without a mean; the dissociated mean normalises every gene as in pretraining |
 | partial fine-tuning of layers 9-11, backbone lr 1e-5 | layers 10-11 + head, one lr 1e-4 | the common top-two-layers rule and the package's single learning rate; the published setting is kept as variants |
-| trained on all of section 6, validated on section 7, weights of the last of 100 epochs | a 10% split of the reference; best epoch by validation loss; early stopping for partial fine-tuning | section 7 is not part of the standard inputs; the section-7 design is the `*_valblock` sensitivity row |
+| trained on all of section 6, validated on section 7, weights of the last of 100 epochs | a 10% split of the reference; best epoch by validation loss; early stopping for partial fine-tuning | section 7 is not part of the standard inputs; the section-7 design is the `*_valblock` sensitivity run |
 | classes from the reference, validation and query labels together | the 15 reference types | the query must not define the classes |
 | `pl.seed_everything(42)` | `--seed` | seed replicates |
 

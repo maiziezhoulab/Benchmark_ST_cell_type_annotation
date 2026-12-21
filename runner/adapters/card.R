@@ -32,7 +32,7 @@ suppressPackageStartupMessages({
 
 if (P$spatial_mode == "none")
   stop("spatial_mode=none is not available for CARD: no faithful switch-off of its CAR prior ",
-       "(zeroed kernel -> all-NaN proportions; see runner/validation/CARD/FIDELITY.md). ",
+       "(zeroed kernel -> all-NaN proportions; see docs/methods/CARD.md). ",
        "Use spatial_mode=permuted.", call. = FALSE)
 if (P$spatial_mode == "permuted") runner_log("spatial_mode=permuted: CARD runs on the permuted query coordinates")
 

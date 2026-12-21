@@ -83,7 +83,7 @@ minCountGene = 0, minCountSpot = 0)` followed by `CARD_deconvolution()` with its
 |---|---|---|
 | Counts read from the h5ad `X` or the Seurat `data` slot; for the lymph-node and axolotl data this slot held normalised or log values | raw integer counts from the standard inputs | CARD models counts. For MERFISH, where `X` was already raw, the rerun reproduces the published proportions exactly |
 | The reference-size series of the published MERFISH runs used [`CARD/Script.r`](../../CARD/Script.r) | the reference is exactly the setting's `ref.h5ad` and never contains the query section | the reference must not contain the query |
-| Kidney: one reference per time point | the kidney reference pools the snRNA-seq of all six time points (126,578 nuclei), the same for every method | one shared kidney reference for all methods; kidney reruns therefore differ from the published kidney runs by design |
+| Kidney: one reference per time point | the kidney reference pools the snRNA-seq of all six time points (126,578 nuclei), the same for every method | one shared kidney reference for all methods |
 | `make.unique` on cell and gene names, `FindVariableFeatures(nfeatures = 3000)` (`Kidney_CARD.r`) | not done | names are already unique in the standard inputs, and the variable genes were never passed to CARD |
 | Proportions written with `write.csv`; argmax taken later by a separate script | argmax inside the adapter, ties to the first column | one output contract for all methods |
 | `peakRAM()`, `system.time()` | removed | the runner measures wall time and peak memory |

@@ -95,9 +95,10 @@ python runner/run.py --site runner/site.yaml --method SpatialDWLS --setting kidn
 the published SpatialDWLS runs: [`run_dwls_sweep.sh`](../../spatialDWLS/run_dwls_sweep.sh) exports the
 held-out section once ([`export_cells_no_binning.py`](../../spatialDWLS/export_cells_no_binning.py)) and, for
 each reference size, the reference ([`export_reference_from_h5ad.py`](../../spatialDWLS/export_reference_from_h5ad.py))
-before calling [`run_dwls.R`](../../spatialDWLS/run_dwls.R); the folder README describes them. In that wrapper
-the DWLS solve failed and fell back to NNLS. The benchmark reruns SpatialDWLS with Giotto's documented workflow (vignettes
-`deconvolution.Rmd` and `visium_mouse_brain.Rmd` of the Giotto website) and the Giotto versions of the
+before calling [`run_dwls.R`](../../spatialDWLS/run_dwls.R); the folder README describes them. The wrapper
+falls back to NNLS when `DWLS::solveDampenedWLS` fails. The benchmark reruns SpatialDWLS with Giotto's
+documented workflow (vignettes `deconvolution.Rmd` and `visium_mouse_brain.Rmd` of the Giotto website) and the
+Giotto versions of the
 wrapper's environment.
 
 | Documented workflow | Benchmark | Why |

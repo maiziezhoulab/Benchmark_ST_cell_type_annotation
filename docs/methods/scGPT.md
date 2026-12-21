@@ -62,14 +62,14 @@ other setting stay the same.
 |---|---|---|
 | `reference_mapping` | nothing (zero-shot) | main |
 | `head_tuning` | the classification head only (about 1% of the parameters) | main |
-| `partial_finetune` | the top 2 of 12 transformer layers + the head | main, the "partial fine-tuning" rows |
+| `partial_finetune` | the top 2 of 12 transformer layers + the head | main, the "partial fine-tuning" configuration |
 | `full_finetune` | all parameters | not in the paper |
 | `partial_finetune_frozen_embeddings` | all transformer layers + the head; gene and value encoders frozen | not used (one check run) |
 | `partial_finetune_valblock` | as `partial_finetune`, validated on section 7 (`lymph_s6v7_s19_nounk`) | sensitivity (one run, seed 0); not in the paper's figures |
 | `head_tuning_valblock`, `full_finetune_valblock` | as their base modes, validated on section 7 | not used |
 
 The Methods text of the paper describes partial fine-tuning as freezing the gene and value encoders and training
-every transformer layer, which is `partial_finetune_frozen_embeddings`; the partial fine-tuning rows use
+every transformer layer, which is `partial_finetune_frozen_embeddings`; the paper's partial fine-tuning results use
 `partial_finetune` (top two layers + head), the same rule as for scCello and Nicheformer.
 
 ### Seeds
@@ -101,14 +101,14 @@ The repository folder [`scGPT/`](../../scGPT/) holds [`reference_mapping.py`](..
 (the script of the published reference-mapping run), [`head_tuning.py`](../../scGPT/head_tuning.py) (the
 published head-tuning run used an earlier copy of it on two GPUs) and
 [`fine_tune_lymph.py`](../../scGPT/fine_tune_lymph.py), a two-GPU script with `freeze = False` and the same weight
-loader. The single-GPU script behind the published "partial fine-tuning" result is
+loader. The single-GPU script of the published "partial fine-tuning" run is
 [`extract_embedding.py`](../../scGPT/extract_embedding.py) (`freeze = False`, the same weight loader). The script of
 the original top-two-layer run is not in the repository.
 
 | Original script | Benchmark | Why |
 |---|---|---|
-| Exact-name weight loader (`head_tuning.py`, lines 849-863): the checkpoint's 24 attention tensors (`Wqkv`) have other names in the model and were skipped, so the published trained modes started from partly random attention weights. `reference_mapping.py` loads the checkpoint through scGPT's `load_pretrained`, which renames these tensors | attention weights renamed and loaded; the load is asserted | the rename is the package's own rule; without it the pretrained attention is lost |
-| The published "partial fine-tuning" result (accuracy 0.672) came from a script that trains all parameters (`freeze = False`) | the trainable set follows the mode name and is asserted at the first optimiser step | the mode name says what trains; that run's setting is `full_finetune` |
+| Exact-name weight loader (`head_tuning.py`, lines 849-863): the checkpoint's 24 attention tensors (`Wqkv`) have other names in the model and are skipped, so the trained modes start from partly random attention weights. `reference_mapping.py` loads the checkpoint through scGPT's `load_pretrained`, which renames these tensors | attention weights renamed and loaded; the load is asserted | the rename is the package's own rule; without it the pretrained attention is lost |
+| `extract_embedding.py`, the script of the published "partial fine-tuning" run, trains all parameters (`freeze = False`) | the trainable set follows the mode name and is asserted at the first optimiser step | the mode name says what trains; training all parameters is the `full_finetune` variant |
 | log-normalised `X` binned without log1p | raw counts, normalised, log1p, binned | standard inputs; binning is per cell and rank-based, so the bins are the same |
 | seeds 0 or 42 | `--seed` | seed replicates |
 | two-GPU run, 2 x 16 cells per step | one GPU, 16 x 2 accumulated, reshuffled each epoch | same global batch and sampling on one GPU |

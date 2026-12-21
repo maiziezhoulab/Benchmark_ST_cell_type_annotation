@@ -88,8 +88,8 @@ default_params:
       drop_zero_query_cells: true   # as the original kidney script
       exclude_genes_regex: "^$"  # no rib/mito filter on the kidney, as the original scripts; "^$" matches no gene.
                                # On the kidney the selection runs on the full transcriptome, where the vignette regex
-                               # matches 173 of the 27,133 genes (none on the panel): with it Hour4L seed 1 agrees
-                               # 98.4% with the published labels, without it the published outputs are reproduced exactly
+                               # matches 173 of the 27,133 genes (none on the panel); without it the published outputs are
+                               # reproduced exactly
       source_label_key: name   # trained on the 26 raw snRNA labels (original --ref_label_col name), argmax recoded to
       label_recode:            # the 20 reference types with the original map (= the exporter's
         MTAL: TAL              # label_map in runner/settings/kidney.yaml; identical on all 24 raw labels

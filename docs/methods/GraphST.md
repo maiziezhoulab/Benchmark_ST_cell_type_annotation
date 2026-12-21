@@ -61,7 +61,7 @@ refuses those jobs before any run folder exists. The paper ranks GraphST over se
 | `default` with `--param spatial_mode=none` or `permuted` | empty graph, or permuted coordinates | spatial-information analysis; not in the paper's figures |
 | `expression_graph` | spatial graph replaced by a 3-neighbour graph in the query's own expression space | spatial-information analysis; not in the paper's figures |
 | `official_hvg` | `snrna*` without the reference gene restriction (about 141 overlap genes); same as `default` elsewhere | not used |
-| `modified_code_check` | the locally modified GraphST copy that some published runs used (HVGs after normalise + log1p with `flavor="seurat"`; an mclust fallback used only for clustering) | check only, not a benchmark row |
+| `modified_code_check` | the locally modified GraphST copy that some published runs used (HVGs after normalise + log1p with `flavor="seurat"`; an mclust fallback used only for clustering) | check only, not a benchmark configuration |
 
 ### Seeds
 

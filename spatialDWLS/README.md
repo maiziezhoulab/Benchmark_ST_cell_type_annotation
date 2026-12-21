@@ -20,9 +20,9 @@ The workflow assumes a MERFISH `.h5ad` with at least:
 - `obs['MERFISH cell type annotation']`
 - spatial coordinates in `obsm['spatial']` by default
 
-Default configuration in `run_dwls_sweep.sh`:
+Settings at the top of `run_dwls_sweep.sh`; each can be overridden through the environment (set `H5AD` to your copy of the MERFISH `.h5ad`):
 ```bash
-H5AD=/maiziezhou_lab2/yuling/MERFISH_spinal_cord_resolved_0718.h5ad
+H5AD=/path/to/MERFISH_spinal_cord.h5ad
 LABEL_COL="MERFISH cell type annotation"
 SPATIAL_KEY="spatial"
 PY_ENV=clustering

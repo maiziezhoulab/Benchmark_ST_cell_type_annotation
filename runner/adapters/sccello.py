@@ -142,8 +142,8 @@ def main():
             if got != want:
                 bad[rel] = got
         if bad:
-            raise RuntimeError(f"scCello code at {code} differs from the pinned reported code (sccello_code_pins): {bad}. "
-                               "Compare with the GPU1 mirror before running (D10); do not unpin silently.")
+            raise RuntimeError(f"scCello code at {code} differs from the pinned code of the published runs "
+                               f"(sccello_code_pins): {bad}. Compare it with that code before running; do not unpin silently.")
         rio.log(f"scCello code: {len(code_pins)} files match the pinned sha256")
     device, dev_name = H.torch_setup(args.threads, want_gpu=True, log=rio.log)
     ckpt_dir, ckpt_src = resolve_checkpoint(p)

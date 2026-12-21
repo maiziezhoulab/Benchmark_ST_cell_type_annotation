@@ -65,15 +65,12 @@ the published lymph run, [`RCTD/humanLymph_runTime.r`](../../RCTD/humanLymph_run
 
 ### Seeds
 
-RCTD is run with several seeds. The seed (`set.seed(--seed)` before anything else) controls two random steps:
-the subsample of up to 1,000 cells used to fit the platform-effect parameter sigma (`choose_sigma_c`), and the
-downsampling of any reference type with more than 10,000 cells to 10,000 in `Reference()` (in the benchmark
-this happens only in the kidney reference). Everything after sigma is fixed, so two seeds give identical
-predictions whenever they pick the same sigma value. In the revision this happened in most single-section
-settings, and it is expected.
-
-The published kidney reference was subsampled without a seed, so its subsample cannot be recreated. With the
-same environment the runner reproduces the published MERFISH labels exactly and 98.3% of the kidney labels.
+RCTD accepts a seed; the paper shows one run per section. The seed (`set.seed(--seed)` before anything else)
+controls two random steps: the subsample of up to 1,000 cells used to fit the platform-effect parameter sigma
+(`choose_sigma_c`), and the downsampling of any reference type with more than 10,000 cells to 10,000 in
+`Reference()` (in the benchmark this happens only in the kidney reference). Everything after sigma is fixed, so
+two seeds give identical predictions whenever they pick the same sigma value. In the revision this happened in
+most single-section settings, and it is expected.
 
 ### Resources
 

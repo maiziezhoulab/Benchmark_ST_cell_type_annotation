@@ -4,7 +4,7 @@ description: >-
   type) -> makeSignMatrixDWLSfromMatrix -> query normalise/HVF/PCA/sNN/Leiden -> runDWLSDeconv (n_cell 50,
   cutoff 2). pred.csv = argmax of the DWLS proportions; probs.csv = the proportions; NA / all-zero rows ->
   'unassigned'. native.csv = leiden_clus, n_tied_max, dwls_na, dwls_all_zero. The earlier custom wrapper
-  (spatialDWLS/run_dwls.R), whose DWLS solve fell back to NNLS, is not used.
+  (spatialDWLS/run_dwls.R), which falls back to NNLS when the DWLS solve fails, is not used.
 language: R
 env: ${env_roots.rebuilt_envs}/giotto-r44   # rebuilt env (R 4.4.3) + Giotto 4.2.2, GiottoClass 0.4.10, GiottoUtils 0.2.5,
                                       # GiottoVisuals 0.2.13 (the versions the earlier wrapper used), Rfast, colorRamp2, ...
@@ -73,6 +73,6 @@ provenance: >-
   Giotto's documented spatialDWLS workflow (Giotto_website vignettes deconvolution.Rmd and visium_mouse_brain.Rmd),
   with Giotto 4.2.2 (GitHub drieslab/Giotto@ce7c20c), GiottoClass 0.4.10 (@fbc47b6), GiottoUtils 0.2.5 (@bf4fe69)
   and GiottoVisuals 0.2.13 (@5117780). It replaces the earlier custom wrapper spatialDWLS/run_dwls.R (MERFISH
-  copy; described in spatialDWLS/README.md), whose DWLS solve failed and fell back to NNLS. Changes against the vignettes: filterGiotto is not
+  copy; described in spatialDWLS/README.md), which falls back to NNLS when the DWLS solve fails. Changes against the vignettes: filterGiotto is not
   run (no query cell is dropped), doLeidenClusterIgraph replaces doLeidenCluster (no Python needed), the reference
   is restricted to the shared genes, and four Giotto internals are patched. Details in docs/methods/SpatialDWLS.md.

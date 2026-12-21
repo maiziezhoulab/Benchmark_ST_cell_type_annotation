@@ -57,11 +57,11 @@ refs:
   dev_stage44:
     source: development
     select: {sections: [Stage44_telencephalon_rep2_FP200000239BL_E4]}
-    description: Stage 44 section (1,477 cells); reference of the reverse direction (R1-M4 amendment, DRAFT 2026-09-29; B6 2026-10-01)
+    description: Stage 44 section (1,477 cells); reference of the reverse direction
   dev_stage57:
     source: development
     select: {sections: [Stage57_telencephalon_rep2_DP8400015649BRD5_1]}
-    description: Stage 57 section (4,410 cells); reference of the D25 rotation dev_s57_s44 (B6 2026-10-01)
+    description: Stage 57 section (4,410 cells); reference of the rotation dev_s57_s44
   regen_rep1_rep2:
     source: regeneration
     select: {sections: [Injury_5DPI_rep1_SS200000147BL_D2, Injury_5DPI_rep2_SS200000147BL_D2]}
@@ -70,27 +70,27 @@ refs:
   regen_rep1_rep3:
     source: regeneration
     select: {sections: [Injury_5DPI_rep1_SS200000147BL_D2, Injury_5DPI_rep3_SS200000147BL_D3]}
-    description: 5-DPI rep1 + rep3 (chips SS200000147BL_D2 + D3; 8,106 + 8,372 = 16,478 cells); reference of the D25 fold regen_rep13_rep2
+    description: 5-DPI rep1 + rep3 (chips SS200000147BL_D2 + D3; 8,106 + 8,372 = 16,478 cells); reference of the fold regen_rep13_rep2
   regen_rep2_rep3:
     source: regeneration
     select: {sections: [Injury_5DPI_rep2_SS200000147BL_D2, Injury_5DPI_rep3_SS200000147BL_D3]}
-    description: 5-DPI rep2 + rep3 (chips SS200000147BL_D2 + D3; 8,178 + 8,372 = 16,550 cells); reference of the D25 fold regen_rep23_rep1
+    description: 5-DPI rep2 + rep3 (chips SS200000147BL_D2 + D3; 8,178 + 8,372 = 16,550 cells); reference of the fold regen_rep23_rep1
   # simulated leave-types-out: regen_rep1_rep2 (16,284 cells) minus one type
   regen_rep1_rep2_minus_MCG:
     source: regeneration
     select: {sections: [Injury_5DPI_rep1_SS200000147BL_D2, Injury_5DPI_rep2_SS200000147BL_D2]}
     drop_types: [MCG]
-    description: 5-DPI rep1 + rep2 without MCG (16,284 - 221 = 16,063 cells; R1-M4 leave-types-out)
+    description: 5-DPI rep1 + rep2 without MCG (16,284 - 221 = 16,063 cells; leave-types-out)
   regen_rep1_rep2_minus_wntEGC:
     source: regeneration
     select: {sections: [Injury_5DPI_rep1_SS200000147BL_D2, Injury_5DPI_rep2_SS200000147BL_D2]}
     drop_types: [wntEGC]
-    description: 5-DPI rep1 + rep2 without wntEGC (16,284 - 855 = 15,429 cells; R1-M4 leave-types-out)
+    description: 5-DPI rep1 + rep2 without wntEGC (16,284 - 855 = 15,429 cells; leave-types-out)
   regen_rep1_rep2_minus_scgnIN:
     source: regeneration
     select: {sections: [Injury_5DPI_rep1_SS200000147BL_D2, Injury_5DPI_rep2_SS200000147BL_D2]}
     drop_types: [scgnIN]
-    description: 5-DPI rep1 + rep2 without scgnIN (16,284 - 1,742 = 14,542 cells; R1-M4 leave-types-out)
+    description: 5-DPI rep1 + rep2 without scgnIN (16,284 - 1,742 = 14,542 cells; leave-types-out)
 
 settings:
   dev_s54_s44:
@@ -105,17 +105,17 @@ settings:
       - Project/SpaGCN/Development_output/results.csv
       - analysis/tables/preds_Development.csv.gz
   dev_s44_s54:
-    description: Stereo-seq development Stage 44 -> Stage 54 (reverse direction; R1-M4 open-set case, amendment DRAFT 2026-09-29; B6 2026-10-01)
+    description: Stereo-seq development Stage 44 -> Stage 54 (reverse direction; open-set case)
     ref: dev_stage44
     query: {source: development, select: {sections: [Stage54_telencephalon_rep2_DP8400015649BRD6_2]}}
     eval: {reference_absent: truth_not_in_ref_types}
   dev_s57_s44:
-    description: Stereo-seq development Stage 57 -> Stage 44 (D25 rotation, a larger stage gap; B6 2026-10-01)
+    description: Stereo-seq development Stage 57 -> Stage 44 (rotation, a larger stage gap)
     ref: dev_stage57
     query: {source: development, select: {sections: [Stage44_telencephalon_rep2_FP200000239BL_E4]}}
     eval: {reference_absent: truth_not_in_ref_types}
   regen_rep12_rep3:
-    description: Stereo-seq 5-DPI regeneration rep1 + rep2 -> rep3 (reported regeneration_output configuration; one animal, B3)
+    description: Stereo-seq 5-DPI regeneration rep1 + rep2 -> rep3 (reported regeneration_output configuration; one animal)
     ref: regen_rep1_rep2
     query: {source: regeneration, select: {sections: [Injury_5DPI_rep3_SS200000147BL_D3]}}
     eval: {reference_absent: truth_not_in_ref_types}
@@ -130,12 +130,12 @@ settings:
   # ---- regeneration folds: each 5-DPI section is the query once, with the other two as the reference (with
   # regen_rep12_rep3 above). One animal (rep1 and rep2 share chip SS200000147BL_D2).
   regen_rep13_rep2:
-    description: Stereo-seq 5-DPI regeneration rep1 + rep3 -> rep2 (D25 fold; one animal, B3)
+    description: Stereo-seq 5-DPI regeneration rep1 + rep3 -> rep2 (fold; one animal)
     ref: regen_rep1_rep3
     query: {source: regeneration, select: {sections: [Injury_5DPI_rep2_SS200000147BL_D2]}}
     eval: {reference_absent: truth_not_in_ref_types}
   regen_rep23_rep1:
-    description: Stereo-seq 5-DPI regeneration rep2 + rep3 -> rep1 (D25 fold; one animal, B3)
+    description: Stereo-seq 5-DPI regeneration rep2 + rep3 -> rep1 (fold; one animal)
     ref: regen_rep2_rep3
     query: {source: regeneration, select: {sections: [Injury_5DPI_rep1_SS200000147BL_D2]}}
     eval: {reference_absent: truth_not_in_ref_types}
@@ -144,17 +144,17 @@ settings:
   # cells (Oligo 43, ntng1IN 363) are excluded from the negatives and analysed separately. eval keys are
   # evaluation-side only (truth_manifest.json).
   regen_lto_rep12_rep3_MCG:
-    description: R1-M4 leave-types-out, regeneration rep1 + rep2 without MCG -> rep3 (distinct lineage; 164 query cells)
+    description: Leave-types-out, regeneration rep1 + rep2 without MCG -> rep3 (distinct lineage; 164 query cells)
     ref: regen_rep1_rep2_minus_MCG
     query: {source: regeneration, select: {sections: [Injury_5DPI_rep3_SS200000147BL_D3]}}
     eval: {reference_absent: truth_not_in_ref_types, held_out_types: [MCG], held_out_case: distinct lineage, natural_novel_types: [Oligo, ntng1IN]}
   regen_lto_rep12_rep3_wntEGC:
-    description: R1-M4 leave-types-out, regeneration rep1 + rep2 without wntEGC (sfrpEGC, ribEGC, reaEGC retained) -> rep3 (close sibling; 268 query cells)
+    description: Leave-types-out, regeneration rep1 + rep2 without wntEGC (sfrpEGC, ribEGC, reaEGC retained) -> rep3 (close sibling; 268 query cells)
     ref: regen_rep1_rep2_minus_wntEGC
     query: {source: regeneration, select: {sections: [Injury_5DPI_rep3_SS200000147BL_D3]}}
     eval: {reference_absent: truth_not_in_ref_types, held_out_types: [wntEGC], held_out_case: close sibling, natural_novel_types: [Oligo, ntng1IN]}
   regen_lto_rep12_rep3_scgnIN:
-    description: R1-M4 leave-types-out, regeneration rep1 + rep2 without scgnIN (other interneurons retained) -> rep3 (interneuron sibling; 198 query cells)
+    description: Leave-types-out, regeneration rep1 + rep2 without scgnIN (other interneurons retained) -> rep3 (interneuron sibling; 198 query cells)
     ref: regen_rep1_rep2_minus_scgnIN
     query: {source: regeneration, select: {sections: [Injury_5DPI_rep3_SS200000147BL_D3]}}
     eval: {reference_absent: truth_not_in_ref_types, held_out_types: [scgnIN], held_out_case: interneuron sibling, natural_novel_types: [Oligo, ntng1IN]}

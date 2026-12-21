@@ -51,11 +51,17 @@ Each export has three files: `<env>.yml` (conda env export), `<env>.explicit.txt
 | `spatialid` | Spatial-ID (`--method SpatialID`) | Python 3.8.20, torch 1.8.0+cu111, torch-geometric 1.7.2 with torch-scatter 2.0.6, torch-sparse 0.6.9, torch-cluster 1.5.9, torch-spline-conv 1.2.1, scanpy 1.9.8, anndata 0.9.2, numpy 1.22.4, pandas 2.0.3, plus the CUDA 11.7 runtime and cuSPARSE libraries |
 
 ```bash
-# conda part (linux-64), then the pip part
+# conda part (linux-64), then the pip part without the "@ file://" lines
 conda create -p /path/to/conda/envs/GraphST --file runner/envs/GraphST.explicit.txt
-/path/to/conda/envs/GraphST/bin/pip install -r runner/envs/GraphST.pip.txt \
+grep -v ' @ file://' runner/envs/GraphST.pip.txt > /tmp/GraphST.pip.txt
+/path/to/conda/envs/GraphST/bin/pip install -r /tmp/GraphST.pip.txt \
     --extra-index-url https://download.pytorch.org/whl/cu117
 ```
+
+The pip files of `GraphST`, `env_ST`, `DestVI` and `c2l` contain lines of the form `name @ file:///...`: packages
+that conda installed, which `pip freeze` lists with the path of the machine where conda built them. Pip cannot
+install from that path, and the conda part already installs these packages, so the `grep` above drops them.
+`spatialid.pip.txt` has no such lines.
 
 `<env>.yml` is the less platform-specific form. It also lists the pip packages, so `conda env create -f` needs
 the same extra index (for example through `PIP_EXTRA_INDEX_URL`). The Spatial-ID pip file also needs the PyG wheel
@@ -313,9 +319,9 @@ pinned.
 | `repos.sccello_reported` | the scCello code tree of the published runs (8 modules, two training scripts and two JSON configurations are sha256-pinned) | base: https://github.com/DeepGraphLearning/scCello; the tree as run is not included (see [Third-party files](third_party.md)) |
 | `repos.sccello` | not read by the current method files | |
 | `repos.graphst_code` | a folder that holds the `GraphST/` package with the files of GraphST 1.1.1 (the pins equal the PyPI release); the adapter imports it from there | https://github.com/JinmiaoChenLab/GraphST or the PyPI release 1.1.1 |
-| `repos.graphst_repo` | the locally modified GraphST tree of the published runs; only the `modified_code_check` variant uses it, which is a check and not a benchmark row | not distributed |
+| `repos.graphst_repo` | the locally modified GraphST tree of the published runs; only the `modified_code_check` variant uses it, which is a check and not a benchmark configuration | not distributed |
 | `repos.spatialid_code` | the Spatial-ID code tree of the original runs: the `spatialid` package at STOmics/SpatialID commit 8cda5b2 (released as 1.0.4) with small edits, plus the custom stage-2 trainer `spatial_train.py` | base: https://github.com/STOmics/SpatialID; the tree as run is not included (see [Third-party files](third_party.md)) |
-| `repos.spatialid_trainer_pyc` | the compiled stage-2 trainer `cell_type_annotation_model.pyc` (Python 3.8 bytecode) that the MERFISH runs used; its source was not kept | not included (see [Third-party files](third_party.md)) |
+| `repos.spatialid_trainer_pyc` | the compiled stage-2 trainer `cell_type_annotation_model.pyc` (Python 3.8 bytecode) that the MERFISH runs used | not included (see [Third-party files](third_party.md)) |
 
 The scCello checkpoint needs no key: the adapter downloads `katarinayuan/scCello-zeroshot` from Hugging Face at
 revision e59304e5f49d661b7bd142e9b926737e34ae222d into each run's work folder, so the compute node needs

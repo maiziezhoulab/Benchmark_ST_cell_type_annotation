@@ -1,11 +1,29 @@
-# Code reproducibility
+# Benchmarking cell type annotation in spatial transcriptomics
 
 Code for the paper "Benchmarking cell type annotation in spatial transcriptomics: resolving cellular hierarchies,
 biological fidelity, and dynamic cell states".
 
-The repository has two parts. `runner/` is the benchmark runner that made the method predictions of the revised
-paper for the settings it defines; the documentation is in [docs/](docs/index.md). `Analysis/` holds the scripts and notebooks of the figures
-of the first preprint.
+Status: the revised paper is under review; the code in `runner/` is the runner of the revision.
+
+## Repository layout
+
+- `runner/`: the benchmark runner that made the method predictions of the revised paper for the settings it
+  defines, with one adapter and one method file per method.
+- `docs/`: the documentation of the runner: installation, datasets, running, settings, one page per method, and
+  which runs make each figure. Start at [docs/index.md](docs/index.md).
+- `Analysis/`: the scripts and notebooks of the figures of the first preprint.
+- One folder per method (`BANKSY/`, `CARD/`, ..., `Tangram/`; scANVI is in `scVI/`): the original scripts of the
+  published runs, the runs behind the first preprint. Each [method page](docs/methods/index.md) names the
+  scripts its adapter follows.
+- `support_files/`: an ssGSEA script (`geneEnrichment.R`) and two Reactome pathway-score tables used in
+  `Analysis/` (`Figure6b.r`, `Supplemental2.ipynb`).
+
+## Hardware
+
+Linux x86-64 with conda. Ten of the methods need an NVIDIA GPU; on `lymph_s4_s19` Tangram needs about 80 GiB of
+GPU memory and the scGPT method file asks for 40 GiB. The largest RAM needs are Tangram on a kidney section
+(285-493 GiB) and GraphST on the lymph node (over 200 GiB), both on the CPU. The method pages give the measured
+time and memory of each method.
 
 ## Datasets
 
@@ -28,12 +46,22 @@ one seed. It builds the same standard inputs for every method, keeps the true la
 starts each method in its own environment through an adapter, measures run time and memory, checks the outputs, and
 records the parameters, code, environment and input checksums of every run.
 
-Quick start (after installing the method environments, see [Installation](docs/installation.md)):
+Check the installation first. The test suite runs dummy methods on small synthetic inputs and needs no data
+(see [Installation](docs/installation.md#check-the-installation)):
 
 ```bash
 cd /path/to/Benchmark_ST_cell_type_annotation
 conda env create -p /path/to/conda/envs/runner -f runner/env_runner.yml
-cp runner/site.example.yaml runner/site.yaml        # then set your paths and dataset files
+cp runner/site.example.yaml runner/site.yaml        # then set your paths
+export RUNNER_PY=/path/to/conda/envs/runner/bin/python
+bash runner/tests/run_tests.sh --no-gpu
+```
+
+Quick start on real data. This needs the dataset files ([Datasets](docs/datasets.md)) and the method's
+environment ([Installation](docs/installation.md)):
+
+```bash
+cd /path/to/Benchmark_ST_cell_type_annotation
 PY=/path/to/conda/envs/runner/bin/python
 $PY runner/inputs/export_inputs.py --setting kidney_Hour4L --out-root /path/to/benchmark_work/inputs --truth-root /path/to/benchmark_work/truth
 $PY runner/run.py --method TACCO --setting kidney_Hour4L --seed 0
@@ -106,7 +134,7 @@ revised benchmark are described in [docs/datasets.md](docs/datasets.md#getting-t
 
 ## Cite this work
 
-Y. Zhu, Y. Hu, M. B. Xie, H. Qin, Z. J. Szul, D. M. Young, W. Yuan, Q. Wang, Y. H. Liu, W. Shen, S. Meltzer,
+Y. Zhu, Y. Hu, M. B. Xie, H. Qin, Z. J. Szul, D. M. Young, W. Yuan, Q. Wang, Y. H. Liu, S. Meltzer,
 X. M. Zhou. Benchmarking cell type annotation in spatial transcriptomics: resolving cellular hierarchies,
 biological fidelity, and dynamic cell states. [bioRxiv](https://www.biorxiv.org/content/10.64898/2026.06.16.732716v1)
 (2026).

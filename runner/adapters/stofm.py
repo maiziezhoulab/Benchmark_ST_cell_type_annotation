@@ -94,8 +94,8 @@ def check_code_pins(root, pins, what):
         if got != want:
             bad[rel] = got
     if bad:
-        raise RuntimeError(f"{what} at {root} differs from the pinned code: {bad}. Compare with Y:SToFM on GPU1 before "
-                           "running (D10); do not unpin silently.")
+        raise RuntimeError(f"{what} at {root} differs from the pinned code: {bad}. Compare it with the code of the "
+                           "published runs before running; do not unpin silently.")
     rio.log(f"{what}: {len(pins or {})} files match the pinned sha256")
 
 
@@ -120,12 +120,12 @@ def import_producers(p):
     if ov:                                          # packages the env lacks (igraph, leidenalg, texttable): APPENDED after the
         ovp = pathlib.Path(ov).resolve()            # env's site-packages, so a module the env has is never shadowed
         if not ovp.is_dir():
-            raise FileNotFoundError(f"python_overlay {ovp} is not a directory (methods/SToFM.yaml; build: VALIDATION.md)")
+            raise FileNotFoundError(f"python_overlay {ovp} is not a directory (methods/SToFM.yaml; how to build it: docs/installation.md)")
         digest, n_files = tree_digest(ovp)
         want = p.get("python_overlay_sha256")          # any value that is set is compared as a string (a pin parsed as a
         if want is not None and str(want) != digest:   # number, e.g. all zeros -> 0, must not switch the check off)
             raise RuntimeError(f"python_overlay {ovp}: tree digest {digest} != pinned python_overlay_sha256 {want}; "
-                               "compare with the staged OVERLAY_SHA256SUMS.txt before running (do not unpin silently)")
+                               "check the overlay against docs/installation.md before running (do not unpin silently)")
         if str(ovp) not in sys.path:
             sys.path.append(str(ovp))
         import importlib.metadata as md
@@ -461,7 +461,7 @@ def finetune_subslices(p, model, extraction, ft, train_graphs, train_labels, eva
         backbone.load_state_dict(best["bb"])
         classifier.load_state_dict(best["cls"])
     else:
-        rio.log("no validation round ran: the final weights predict (her script's fallback)")
+        rio.log("no validation round ran: the final weights predict (the original script's fallback)")
     return classifier, hist, best, first_grad, train_rep, {"steps_per_epoch": steps_per_epoch, "t_total": t_total,
                                                            "warmup_steps": warm, "n_train_batches": len(loader)}
 
@@ -476,7 +476,7 @@ def main():
         raise SystemExit(f"params 'mode' must be one of {MODES}, not {mode!r}: run with --variant <variant>")
     smode = (p.get("spatial_mode") or "real").lower()
     if smode not in ("real", "permuted"):
-        raise SystemExit(f"spatial_mode {smode!r}: SToFM runs only 'real' and 'permuted' (R1-M1 B5 (a): no faithful "
+        raise SystemExit(f"spatial_mode {smode!r}: SToFM runs only 'real' and 'permuted' (no faithful "
                          "switch-off exists; its sub-slices and virtual cells are built from the coordinates)")
     os.environ.setdefault("HF_DATASETS_CACHE", str(F.work_dir() / "hf_datasets_cache"))
     repo, extraction, se2, ft, pre, overlay = import_producers(p)
@@ -632,7 +632,7 @@ def main():
                        "argmax_agreement_with_her_run_model_on_graphs": float((her_preds == logits.argmax(1)).mean())}
         if consistency["her_run_model_on_graphs_cells_without_prediction"] or \
                 consistency["argmax_agreement_with_her_run_model_on_graphs"] < 1.0:
-            raise RuntimeError(f"query predictions disagree with her run_model_on_graphs: {consistency}")
+            raise RuntimeError(f"query predictions disagree with the original script's run_model_on_graphs: {consistency}")
         best_epoch, best_score = best["epoch"], best["score"]
     timer.mark("predict")
     rio.log(f"query consistency: {consistency}")

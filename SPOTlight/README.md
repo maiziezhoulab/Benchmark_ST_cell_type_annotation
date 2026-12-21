@@ -14,8 +14,6 @@ The implementation follows a supervised deconvolution pattern:
 - `train_spolight_reference.sh`: wrapper that performs the ordered reference-size sweep for one held-out section.
 - `spotlight_train_apply_score.R`: main end-to-end script for preprocessing, marker selection, model training, deconvolution, and evaluation.
 - `spotlight_train_apply_score_kidney_fixed.R`: the kidney version of `spotlight_train_apply_score.R`.
-- `eval.ipynb`: exploratory analysis notebook (not included in this repository).
-- `wrong_code/`: older or discarded code paths retained for reference only (not included in this repository).
 
 ## Inputs
 The workflow expects a MERFISH `.h5ad` file with at least:
@@ -23,9 +21,9 @@ The workflow expects a MERFISH `.h5ad` file with at least:
 - an observation column for cell-type labels;
 - a count matrix available as `counts` or `X`.
 
-Default settings in `train_spolight_reference.sh`:
+Settings at the top of `train_spolight_reference.sh` (set `H5AD_PATH` to your copy of the MERFISH `.h5ad`):
 ```bash
-H5AD_PATH=/maiziezhou_lab2/yuling/MERFISH_spinal_cord_resolved_0718.h5ad
+H5AD_PATH=/path/to/MERFISH_spinal_cord.h5ad
 LABEL_COL="MERFISH cell type annotation"
 SECTION_COL="Section ID"
 ```
@@ -88,4 +86,3 @@ The R script imports:
 ## Notes
 - The script resolves observation-column names robustly, including minor formatting differences.
 - Training is explicitly restricted to genes shared with the held-out section.
-- `wrong_code/` should not be treated as the current benchmark implementation.

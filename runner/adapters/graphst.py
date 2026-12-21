@@ -198,11 +198,11 @@ def main():
         n_ref_genes = int(ref.n_vars)
         keep = query.var_names.intersection(ref.var_names)
         ref = ref[:, keep].copy()
-        ref_genes_rec = {"rule": "reference restricted to the query genes before GraphST.preprocess (A5; "
-                                 "Yuling's scNucleus_fixed0929.py L39-L43); the query keeps all its genes",
+        ref_genes_rec = {"rule": "reference restricted to the query genes before GraphST.preprocess (keeps every "
+                                 "shared panel gene through the HVG step); the query keeps all its genes",
                          "ref_genes_before": n_ref_genes, "ref_genes_after": int(ref.n_vars),
                          "query_genes": int(query.n_vars)}
-        rio.log(f"A5: reference restricted to the query genes: {n_ref_genes} -> {ref.n_vars} "
+        rio.log(f"reference restricted to the query genes: {n_ref_genes} -> {ref.n_vars} "
                 f"(query keeps {query.n_vars})")
     label = rio.LABEL_KEY
     query_ids = query.obs_names.copy()

@@ -81,7 +81,7 @@ def mem_guard(n_ref, n_query, p, device, log=print):
     if have is not None and need > 0.9 * have:
         raise SystemExit(f"Tangram mode 'cells' needs ~{need / 2**30:.0f} GiB ({n_ref} x {n_query} mapping "
                          f"matrix) but only {have / 2**30:.0f} GiB {where}: refusing to start "
-                         "(set mem_guard: false to force; see validation/Tangram/VALIDATION.md section 4)")
+                         "(set mem_guard: false to force; see docs/methods/Tangram.md)")
 
 
 def run_tangram(reference_data, query_data, p, device, label=None, log=print):
@@ -110,7 +110,7 @@ def run_tangram(reference_data, query_data, p, device, label=None, log=print):
         # genes, so only float summation order changes
         genes = list(set(hvg).intersection(set(query_data.var_names)))
         log(f"HVG {p['hvg_n_top']} ({p['hvg_flavor']}) on the reference "
-            f"{'raw counts (layer counts)' if hvg_layer else 'log-normalised X (producer behaviour)'} "
+            f"{'raw counts (layer counts)' if hvg_layer else 'log-normalised X (as in the original scripts)'} "
             f"-> {len(hvg)}; shared with the query: {len(genes)}")
         reference_data = reference_data[:, genes].copy()
         query_data = query_data[:, genes].copy()

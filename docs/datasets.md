@@ -51,8 +51,8 @@ A few details the exporter relies on:
 The settings in `runner/settings/pool.yaml` and `runner/settings/pool_cardsec.yaml` pair the MERFISH data with a
 Xenium spinal cord dataset. They read two pre-built files (`merfish_pool_pair`, `pool_xenium_pair`): neurons
 only, the 143 genes shared by both panels, integer counts, the 27 harmonised classes in `L2_class`, and
-per-section offset coordinates. The script that builds them from the class map and the section split is not
-part of this repository, and neither are the two files (contact as above).
+per-section offset coordinates. The scripts that built them are in `runner/tools/pool/` (see its README); the
+two files and the class map are not part of this repository (contact as above).
 
 The Xenium sections are public in the Brain Image Library: "Xenium data of mouse rostro-caudal spinal cord", Pool
 and Cano Gomez (2026), https://doi.org/10.35077/g.1196. The record holds 16 slides (Runs 1-8, two slides each)

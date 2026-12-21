@@ -85,9 +85,9 @@ A hidden option, `--verified-by-parent`, is used by job lists for their child pr
 
 The adapter seeds every random number generator it touches (Python `random`, numpy, torch including CUDA, scvi
 `settings.seed`, R `set.seed`) from `--seed`, plus the method's own seed argument. Deterministic methods also
-accept `--seed` and record it. The paper's stochastic rows used ten seeds per query section, given explicitly in
-the job lists; `default_seeds` in a method file only applies when a job gives no seed. Each method page lists
-the seeds of the paper.
+accept `--seed` and record it. In the paper the stochastic methods ran with ten seeds per query section, given
+explicitly in the job lists; `default_seeds` in a method file only applies when a job gives no seed. Each method
+page lists the seeds of the paper.
 
 A variant is a named set of parameters in the method file, for example `head_tuning` or `kstab`. Variants with a
 non-default `spatial_mode` (`none` or `permuted`, used to test whether a method uses the coordinates) get their
@@ -120,7 +120,7 @@ $PY runner/run.py --joblist jobs.tsv --gpus 0,1 --max-parallel 3 [--jobs-per-gpu
 method	setting	seed	variant	smoke	threads	params	timeout_h
 TACCO	kidney_Hour4L	0
 Tangram	lymph_s4_s19	0,1,2	default		16	num_epochs=500
-SpaGCN	dev_s54_s44	2024	kstab			resolution=0.6	4
+SpaGCN	dev_s54_s44	3	kstab			resolution=0.6	4
 ```
 
 An empty `seed` means the method's `default_seeds`. `params` is `k=v;k=v` or a JSON object. `smoke` is true for
@@ -276,10 +276,10 @@ $PY runner/code_store.py cat <sha256>
 ```
 
 Each run records the sha256 of the runner and adapter code it used. The public copy of the runner differs from
-the copy that made the paper's runs only in comments and documentation, so those hashes differ. A run made with
+the copy that made the paper's runs in comments, documentation and the wording of messages and help text; the
+code logic is the same. Those hashes therefore differ. A run made with
 the public copy in a folder that already holds a run of the paper is still skipped as done, with a warning about
-the adapter sha256 and code fingerprint. The equivalence check of the two copies is described in the release
-notes.
+the adapter sha256 and code fingerprint.
 
 ## Helper tools for the reference-free methods
 
@@ -294,8 +294,14 @@ notes.
 Both write their own sha256 into their outputs. The copies that made the paper's selections had sha256
 `ca9d5f01a944be1d74effcb35a54b7df72e752f55772d2caa1ff2a6f08d82731` (`select_resolution.py`) and
 `5ecd137b5b0791979b0f9f912d62904b49f3ef275bd7e1ba0a3476dca1ddd6e0` (`select_k_pooled.py`). The public copies
-differ only in comments, so their sha256 differs and `select_k_pooled.py --check` reports a difference against
-outputs made with the original copy. Run either script with `--help` for its options.
+differ in comments and in the wording of help, messages and output headers, and `select_k_pooled.py` needs
+`--out` and `--list` where the original copy had built-in paths. The job rows they write are the same, but
+their sha256 differs and `select_k_pooled.py --check` reports a difference against outputs made with the
+original copy. Run either script with `--help` for its options.
+
+`runner/tools/pool/` holds the scripts that built the two cross-platform source files (`merfish_pool_pair`,
+`pool_xenium_pair`) and `runner/settings/pool_cardsec.yaml`. They read the datasets and their labels, not run
+folders; [runner/tools/pool/README.md](../runner/tools/pool/README.md) lists the steps and their inputs.
 
 ## Test suite
 
@@ -304,8 +310,7 @@ export RUNNER_PY=/path/to/conda/envs/runner/bin/python
 bash runner/tests/run_tests.sh --gpus 0,1     # or --no-gpu to skip the GPU sections
 ```
 
-Set `RUNNER_PY` to the Python of the runner environment; the default path in the script belongs to the machine of
-the original runs. The GPUs come from `--gpus`, else site `gpus` (the first two are used). The suite builds tiny
+Set `RUNNER_PY` to the Python of the runner environment; without it the script uses `python` on the `PATH`. The GPUs come from `--gpus`, else site `gpus` (the first two are used). The suite builds tiny
 synthetic inputs and runs:
 
 - the Python, R and GPU dummy methods, the code store and its restore, the timing and contention record;

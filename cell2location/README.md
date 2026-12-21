@@ -10,8 +10,6 @@ The core logic is split into two stages:
 ## Files
 - `run_cell2l_sweep.sh`: orchestrates the ordered reference-size sweep for one held-out section.
 - `cell2l_pipeline.py`: main benchmark pipeline, including training, mapping, H5AD export, and metric computation.
-- `run_cell2loc_merfish.py`: earlier single-configuration script; useful for inspection, but `cell2l_pipeline.py` is the reproducible entry point used by the sweep (not included in this repository).
-- `inspect.ipynb`, `plot.ipynb`: exploratory notebooks (not included in this repository).
 
 ## Inputs
 The scripts assume a MERFISH `.h5ad` with at least:
@@ -19,9 +17,9 @@ The scripts assume a MERFISH `.h5ad` with at least:
 - `obs['MERFISH cell type annotation']`
 - a shared gene space across all sections
 
-By default, `run_cell2l_sweep.sh` uses:
+Settings at the top of `run_cell2l_sweep.sh`; each can be overridden through the environment (set `H5AD` to your copy of the MERFISH `.h5ad`):
 ```bash
-H5AD=/maiziezhou_lab2/yuling/MERFISH_spinal_cord_resolved_0718.h5ad
+H5AD=/path/to/MERFISH_spinal_cord.h5ad
 LABEL_COL="MERFISH cell type annotation"
 SECTION_COL="Section ID"
 ```
@@ -85,4 +83,3 @@ GPU acceleration is strongly preferable for practical runtime, although the scri
 ## Notes
 - The pipeline sanitizes problematic column names before writing H5AD outputs.
 - The benchmark assumes that training and test sections already share the same feature space.
-- `run_cell2loc_merfish.py` appears to be a development script retained for provenance; the sweep should use `run_cell2l_sweep.sh` + `cell2l_pipeline.py`.

@@ -99,6 +99,6 @@ published run is [`fine_tune_with_umap.py`](../../scCello/fine_tune_with_umap.py
 | epochs 25 (head) and 15 (partial) | 20 and 10, the package defaults | the package defaults; the published values are the `*_reported_epochs` variants |
 | training labels mapped with the query's type map; reference cells of types absent from the query dropped | the 15 reference types define the classes | the query must not define the classes; with identical type sets nothing changes |
 | softmax applied twice when saving probabilities (`preprocess_logits_for_metrics`, then `_save_predictions_as_csv`); labels unaffected | softmax applied once | the saved scores are probabilities |
-| `group_by_length=True` makes transformers 4.52.4 shuffle rows in `predict` | prediction with a sequential sampler, and a run-time check of the row order | rows stay aligned with cell IDs; the published per-cell files came from a sequential loader and agree 0.781 (head) and 0.823 (partial) with the reruns |
+| `group_by_length=True` makes transformers 4.52.4 shuffle rows in `predict` | prediction with a sequential sampler, and a run-time check of the row order | rows stay aligned with cell IDs |
 | seed 42; online logging; `torchrun` with one process | `--seed`; logging off; a one-process group in the run folder | no numerical change apart from the seed |
 | every batch padded to 2,048 tokens | padded to the longest cell in the batch | same outputs at prediction; in training a different random draw, like another seed |

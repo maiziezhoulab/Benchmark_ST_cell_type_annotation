@@ -70,7 +70,7 @@ def truth_root(site=None) -> Path:
     raw.setdefault("user", getpass.getuser())   # ${user}, as run.py load_site
     val = (raw.get("paths") or {}).get("truth_root")
     if not val:
-        raise KeyError(f"{p}: paths.truth_root is not set (add e.g. 'truth_root: ${{nb_root}}/derived/truth' "
+        raise KeyError(f"{p}: paths.truth_root is not set (add e.g. 'truth_root: ${{work_root}}/truth' "
                        "under paths:)")
     return Path(os.path.abspath(_resolve(val, raw)))
 

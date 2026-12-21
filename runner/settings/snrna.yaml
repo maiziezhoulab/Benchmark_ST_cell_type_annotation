@@ -40,7 +40,7 @@ refs:
   atlas_sathyamurthy:
     source: atlas
     select: {where: {dataset: [Sathyamurthy]}}
-    description: adult-only atlas subset (Sathyamurthy et al. nuclei; D21)
+    description: adult-only atlas subset (Sathyamurthy et al. nuclei)
 
 _queries:   # YAML anchors only
   F3_C: &F3_C {source: merfish, select: {sections: [0503_F3_C]}}
@@ -72,7 +72,7 @@ settings:
     reported_outputs:
       - Project/*/scNucleus_output/merged_pred.csv
   snrnaadult_F4C:
-    description: adult-only atlas (Sathyamurthy nuclei) -> MERFISH 0503_F4_C (D21 sensitivity)
+    description: adult-only atlas (Sathyamurthy nuclei) -> MERFISH 0503_F4_C (sensitivity)
     ref: atlas_sathyamurthy
     query: *F4_C
     eval: *snrna_eval

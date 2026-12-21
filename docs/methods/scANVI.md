@@ -60,7 +60,7 @@ size used.
 | Variant | What changes | Role |
 |---|---|---|
 | `default` | as above | main |
-| `labels20` | kidney only: the reference labelled with the 20 recoded types (kidney_Hour4L seed 0: accuracy 0.638 against 0.647 for `default`) | not used |
+| `labels20` | kidney only: the reference labelled with the 20 recoded types | not used |
 
 ### Seeds
 
@@ -87,8 +87,7 @@ python runner/run.py --site runner/site.yaml --method scANVI --setting lymph_s4_
 The adapter follows the scripts in [`scVI/`](../../scVI/): `scANVI_Mouse.py`, `scANVI_scNucleus.py`,
 `scANVI_Kidney.py`, `scANVI_lymph.py` and `scANVI_regeneration.py`. For the development data it follows the
 notebook that wrote the published labels, [`scVI/scVI_Development.ipynb`](../../scVI/scVI_Development.ipynb)
-(cells 6 and 9; outputs cleared); its configuration reaches accuracy 0.584-0.597
-over seeds 0-2 against 0.596 published.
+(cells 6 and 9; outputs cleared).
 
 | Original script | Benchmark | Why |
 |---|---|---|

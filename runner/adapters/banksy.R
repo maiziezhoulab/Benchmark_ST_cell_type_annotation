@@ -83,7 +83,7 @@ if (k_rule == "grid") {
 } else if (k_rule == "fixed_k") {
   if (is.null(n_clusters) || length(unlist(n_clusters)) != 1)
     stop("variant fixedK needs the cluster number from the job: --param n_clusters=<K> ",
-         "(the real condition's K of the same seed, R1-M1 primary)")
+         "(the K of the same seed's run with real coordinates)")
   n_clusters <- as.integer(unlist(n_clusters))
   resolution <- as.numeric(unlist(req(P, "resolution")))      # the bracketing grid
   fk <- req(P, "fixed_k")                                     # bisection settings (methods/BANKSY.yaml)

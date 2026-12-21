@@ -55,7 +55,7 @@ query (Table 1 of the paper: spatial information yes). The paper runs it on the 
 | `min_vocab_genes` | 1000 | inputs whose genes do not map are refused (mouse data would need a homologue map) |
 
 In `subslice_finetune` the reference validation cells stay in the sub-slices as unlabelled context (they never
-enter the loss), so that validation is transductive within the reference section; the section-7 sensitivity row
+enter the loss), so that validation is transductive within the reference section; the section-7 sensitivity run
 tests how optimistic it is.
 
 ### Variants
@@ -64,9 +64,12 @@ tests how optimistic it is.
 |---|---|---|
 | `head_tuning` | the three-layer head on frozen embeddings | main |
 | `head_tuning` with `--param spatial_mode=permuted` | as above, query coordinates permuted | spatial-information analysis; not in the paper's figures |
-| `partial_finetune_yuling0926` | `subslice_finetune` with the original fine-tuning script's settings: SE(2) layers 9-11 + an MLP head (512, dropout 0.3), class weights, lr 5e-5 (backbone) and 1e-3 (head), best balanced accuracy | main, the partial fine-tuning row |
+| `partial_finetune_yuling0926` | `subslice_finetune` with the original fine-tuning script's settings: SE(2) layers 9-11 + an MLP head (512, dropout 0.3), class weights, lr 5e-5 (backbone) and 1e-3 (head), best balanced accuracy | main, the partial fine-tuning configuration |
 | `head_tuning_valblock` | as `head_tuning`, validated on section 7 (`lymph_s6v7_s19_nounk`) | sensitivity (seed 0); not in the paper's figures |
 | `partial_finetune_yuling0926_valblock`, `head_tuning_yuling0926` | the original script's design with section-7 validation; its head-only setting | not used |
+
+The suffix `_yuling0926` marks the variants that copy the settings of the original fine-tuning script
+(`fine_tune_embedding.py`); the ids are the names used on the command line and in the run folders.
 
 The paper's Methods text describes SToFM only as partial fine-tuning (the final three SE(2) layers and an MLP head),
 which is the partial fine-tuning variant above. `head_tuning` follows the package and the SToFM paper, which
@@ -76,8 +79,8 @@ evaluate head tuning on frozen embeddings.
 
 Stochastic. `--seed` seeds Python, numpy, torch and CUDA; Leiden keeps scanpy's `random_state=0`. On full-size
 inputs the virtual-cell PCA uses a deterministic solver, so the embeddings do not depend on the seed and seeds vary
-the head only. The original scripts used 42 (plus the process rank). The paper uses ten seeds on lymph_s4_s19;
-`default_seeds` are 0-4.
+the head only. The original scripts used 42 (plus the process rank). The paper uses ten seeds on lymph_s4_s19:
+0, 5-9 and 15-18 for `head_tuning`, 0-9 for `partial_finetune_yuling0926`. `default_seeds` are 0-4.
 
 ### Resources
 

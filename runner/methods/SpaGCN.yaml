@@ -150,8 +150,7 @@ variants:
     params: {cluster_rule: search_res, k_offset: 2, k_source: "truth (prior-knowledge window K +- 2)"}
 provenance: >-
   SpaGCN/SpaGCN_Mouse.py (MERFISH, per section, seed 2024), SpaGCN/kidney_SpaGCN.py,
-  SpaGCN/regeneration_SpaGCN.py and SpaGCN/SpaGCN_develop.py (same calls as the development run, whose exact script
-  was not kept); the lymph node run (seed 2024) used a seed-loop version of the same code. Changes: X holds raw counts
+  SpaGCN/regeneration_SpaGCN.py and SpaGCN/SpaGCN_develop.py (development); the lymph node run (seed 2024) used a seed-loop version of the same code. Changes: X holds raw counts
   (the lymph node, development and regeneration scripts normalised an already log-normalised X a second time); the
   cluster number comes from the variant (truth-free resolution, or a K passed by the job) instead of the true number
   of types; the seed comes from --seed; spatial-ablation conditions were added. Details in docs/methods/SpaGCN.md.

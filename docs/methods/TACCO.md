@@ -76,7 +76,7 @@ max_col = puck.obsm['ClusterName'].idxmax(axis=1)
 
 | Original script | Benchmark | Why |
 |---|---|---|
-| Each script moved the counts into `X` itself. The lymph-node script did so only if a `counts` layer existed; the lymph source has only `layers['raw']`, so the published lymph run annotated the log-normalised `X`, and `assume_valid_counts=True` skips TACCO's check that the values are counts | raw counts from the standard inputs for every dataset | TACCO expects counts |
+| Each script moved the counts into `X` itself. The lymph-node script did so only if a `counts` layer existed; the lymph source has only `layers['raw']`, so the script passed the log-normalised `X` to `annotate`, and `assume_valid_counts=True` skips TACCO's check that the values are counts | raw counts from the standard inputs for every dataset | TACCO expects counts |
 | Kidney: reference of the query's time point | the kidney reference pools the snRNA-seq of all six time points (126,578 nuclei), the same for every method | one shared kidney reference for all methods. With the matching time-point subset the rerun reproduces the published Hour4L labels 100%, so this is the only change with an effect on the kidney |
 | type order of the h5ad categorical | reference types sorted | fixed column order in `probs.csv` and a fixed tie-break; no ties occurred in the runs checked |
 | only `max_col` and `max_val` saved | `probs.csv` and the `native.csv` diagnostics saved as well | the weights are used for the open-set analysis |

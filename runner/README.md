@@ -53,7 +53,7 @@ $PY runner/run.py --method TACCO --setting kidney_Hour4L --seed 0 --dry-run   # 
 $PY runner/run.py --method TACCO --setting kidney_Hour4L --seed 0             # run it
 $PY runner/run.py --method TACCO --setting kidney_Hour4L --smoke              # smoke subset; seeds = method default_seeds
 $PY runner/run.py --method Tangram --setting lymph_s4_s19 --seed 0,1,2 --gpu 1 --threads 16
-$PY runner/run.py --method TACCO --setting kidney_Hour4L --variant default --param max_iter=50 --force
+$PY runner/run.py --method TACCO --setting kidney_Hour4L --variant default --param annotate_kwargs='{bisections: 4}' --force
 $PY runner/run.py --method TACCO --setting kidney_Hour4L --seed 0 --exclusive --cpus 0-15 --threads 16   # a timing run
 ```
 
@@ -238,7 +238,7 @@ It writes only under `derived/inputs/_synthetic*/`, `<truth_root>/_synthetic*/` 
 (including its own code store), all relative to the folder that holds `runner/`.
 
 ```bash
-export RUNNER_PY=/path/to/conda/envs/runner/bin/python   # the default path in the script is that of the original machine
+export RUNNER_PY=/path/to/conda/envs/runner/bin/python   # without it the script uses python on the PATH
 bash runner/tests/run_tests.sh --gpus 2    # a few minutes; --no-gpu skips the GPU sections
 ```
 
